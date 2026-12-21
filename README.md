@@ -14,12 +14,13 @@ Beer O'Clock is a cross-platform mobile app that translates cooking times into "
 
 - **"Pour One Out" Splash** — iBeer-style pour driven by a real (if tiny) fluid simulation. The beer stays level with the actual horizon, sloshes, foams and fizzes, and only leaves the glass once it is standing over the lip.
 - **Glass Styles** — Choose pint glass, frosty mug, bottle, or can (or let it randomize each time)
+- **Pour Styles** — Six ways to draw the same beer: Classic, Back Bar (unlocks after your first pour) and four secret ones to discover. Settings gives hints
 - **Time a Cold One** — Stopwatch or manual entry to calibrate your personal Cold One unit
 - **Recipe Library** — 10 built-in grilling recipes with cook times shown in minutes and Cold Ones
 - **Step-by-Step Cook Timer** — Guided cooking with timers for each step
 - **Cold One Reminders** — Get alerted every time a Cold One passes while cooking (carries across recipe steps, so the count never resets mid-cook)
 - **Skeuomorphic Design** — iPod Touch era aesthetic with glossy gradient buttons, embossed cards, warm textures, and custom recipe icons (no emoji in UI)
-- **Settings** — Glass style picker, reminders toggle, Pour One Out shortcut, recalibrate
+- **Settings** — Glass and pour style pickers, reminders toggle, Pour One Out shortcut, recalibrate
 
 ## Tech Stack
 
@@ -104,16 +105,20 @@ src/
   pour/                       # The "Pour One Out" scene
     containers.ts             # Shapes and pour behaviour of each vessel
     simulation.ts             # Beer physics: level, slosh, waves, flow, foam, bubbles
-    render.ts                 # Skia drawing of glass, beer and stream
+    draw.ts                   # Skia helpers shared by every style
+    render.ts                 # The Classic and Back Bar drawing
+    styles/                   # Cartoon, 8-bit, chalkboard and neon, plus the switch between styles
     PourScene.tsx             # Ties sensor, simulation and canvas together
     gravity.ts, useGravity.ts # Accelerometer to "which way is down" (iOS and Android signs differ)
     index.web.tsx             # Loads Skia's WebAssembly before the scene on web
   data/
     recipes.ts                # 10 built-in grilling recipes
+    pourStyles.ts             # Pour style names, hints and title colors
     __tests__/recipes.test.ts # Recipe data integrity tests
   utils/
     storage.ts                # AsyncStorage helpers, formatting, Cold One math
     __tests__/storage.test.ts # Storage utility tests (27 tests)
+    pourStyles.ts             # Unlock rules, pour count and chosen style
   theme.ts                    # Colors, shadows, gradients, spacing, typography
 ```
 
@@ -124,6 +129,19 @@ src/
 3. **Browse** — Check out grilling recipes. Each shows cook time in both minutes and Cold Ones.
 4. **Grill** — Tap "Start Grilling" on any recipe for a step-by-step guided timer.
 5. **Drink** — Cold One reminders carry across steps. If step 1 is 4 min and your Cold One is 5 min, you'll get reminded 1 min into step 2.
+
+## Pour Style Unlocks (spoilers)
+
+| Style | How to unlock it |
+|-------|------------------|
+| Classic | Always available, and the default |
+| Back Bar | Pour one out |
+| Cartoon | Tap the glass 10 times on the pour screen (it changes on the spot) |
+| 8-Bit | Pour out 8 beers |
+| Chalkboard | Finish cooking a recipe worth 5 or more of your Cold Ones |
+| Neon Sign | Pour one out between midnight and 5am |
+
+Skipped pours don't count. The numbers live at the top of `src/utils/pourStyles.ts`.
 
 ## Design System
 
@@ -155,6 +173,7 @@ App store assets should be dropped into:
 - [x] Configure EAS Build (`eas.json`, app icon, splash, metadata)
 - [x] Create privacy policy + store listing docs
 - [x] Rebuild the pour as a physics simulation rendered with Skia
+- [x] Unlockable pour styles
 - [ ] Test the new pour on device (feel, frame rate, both platforms)
 - [ ] Install `react-native-iap` and replace purchase stub (requires EAS build)
 - [ ] Create tip products in Google Play Console (`tip_cold_one`, `tip_six_pack`, `tip_case`)

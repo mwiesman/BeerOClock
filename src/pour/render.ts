@@ -9,21 +9,13 @@
  *
  * NOTE: like simulation.ts, helpers must be declared above their callers.
  */
-import {
-  BlurStyle, ClipOp, FillType, PaintStyle, Skia, StrokeCap, StrokeJoin, TileMode,
-} from '@shopify/react-native-skia';
+import { ClipOp, FillType, FilterMode, MipmapMode, Skia } from '@shopify/react-native-skia';
 import type { SkCanvas, SkPaint, SkPath, SkPicture } from '@shopify/react-native-skia';
 import type { ContainerShape } from './containers';
-import { PHASE_FILLING, Sim, Slug, toScreen, WAVE_N } from './simulation';
-
-export interface Stage {
-  width: number;
-  height: number;
-  /** Where the middle of the vessel sits, and how many px one unit is. */
-  cx: number;
-  cy: number;
-  scale: number;
-}
+import {
+  fill, linear, noise, outline, oval, radial, record, slugWidth, soften, Stage, streamRoot, stroke,
+} from './draw';
+import { PHASE_FILLING, Sim, WAVE_N } from './simulation';
 
 interface Art {
   backdrop: SkPicture;
@@ -41,65 +33,6 @@ interface Art {
     | 'stream' | 'streamCore' | 'streamGlint' | 'dropGlint' | 'streamFoam' | 'mist',
     SkPaint
   >;
-}
-
-function fill(color: string): SkPaint {
-  const p = Skia.Paint();
-  p.setAntiAlias(true);
-  p.setColor(Skia.Color(color));
-  return p;
-}
-
-function stroke(color: string, width: number): SkPaint {
-  const p = fill(color);
-  p.setStyle(PaintStyle.Stroke);
-  p.setStrokeWidth(width);
-  p.setStrokeCap(StrokeCap.Round);
-  p.setStrokeJoin(StrokeJoin.Round);
-  return p;
-}
-
-function soften(p: SkPaint, sigma: number): SkPaint {
-  p.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, sigma, true));
-  return p;
-}
-
-function linear(x0: number, y0: number, x1: number, y1: number, colors: string[], stops: number[]): SkPaint {
-  const p = fill('white');
-  p.setDither(true); // no banding across the big soft gradients
-  p.setShader(Skia.Shader.MakeLinearGradient(
-    Skia.Point(x0, y0), Skia.Point(x1, y1), colors.map((c) => Skia.Color(c)), stops, TileMode.Clamp,
-  ));
-  return p;
-}
-
-function radial(x: number, y: number, r: number, colors: string[], stops: number[]): SkPaint {
-  const p = fill('white');
-  p.setDither(true); // no banding across the big soft gradients
-  p.setShader(Skia.Shader.MakeRadialGradient(
-    Skia.Point(x, y), r, colors.map((c) => Skia.Color(c)), stops, TileMode.Clamp,
-  ));
-  return p;
-}
-
-function outline(points: number[]): SkPath {
-  const path = Skia.Path.Make();
-  path.moveTo(points[0], points[1]);
-  for (let i = 2; i < points.length; i += 2) path.lineTo(points[i], points[i + 1]);
-  path.close();
-  return path;
-}
-
-function oval(x: number, y: number, rx: number, ry: number): SkPath {
-  const path = Skia.Path.Make();
-  path.addOval(Skia.XYWHRect(x - rx, y - ry, rx * 2, ry * 2));
-  return path;
-}
-
-/** Repeatable noise in 0…1. */
-function noise(i: number): number {
-  const v = Math.sin(i * 127.1 + 11.7) * 43758.5453;
-  return v - Math.floor(v);
 }
 
 function wallAt(shape: ContainerShape, y: number): number {
@@ -165,6 +98,48 @@ function drawBackdrop(canvas: SkCanvas, stage: Stage): void {
     ['rgba(245,158,11,0.34)', 'rgba(217,119,6,0.13)', 'rgba(217,119,6,0)'], [0, 0.5, 1]));
   canvas.drawRect(rect, radial(cx, cy, Math.max(width, height) * 0.72,
     ['rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(10,3,0,0.6)'], [0, 0.55, 1]));
+}
+
+/** The same bar with the lights up: shelves of bottles, well out of focus. */
+function drawBackBar(canvas: SkCanvas, stage: Stage): void {
+  // Nothing here is sharp, so paint it small once and let the GPU stretch it.
+  const w = Math.ceil(stage.width / 2), h = Math.ceil(stage.height / 2);
+  const surface = Skia.Surface.Make(w, h);
+  if (!surface) { drawBackdrop(canvas, stage); return; }
+  const c = surface.getCanvas();
+  const all = Skia.XYWHRect(0, 0, w, h);
+  const u = Math.min(w, h * 0.6) / 390;
+  const block = (x: number, y: number, bw: number, bh: number, r: number, color: string, blur: number): void => {
+    c.drawRRect(Skia.RRectXY(Skia.XYWHRect(x, y, bw, bh), r * u, r * u), soften(fill(color), blur * u));
+  };
+  c.drawRect(all, fill('#15110F'));
+  c.drawRect(all, radial(w * 0.18, h * 0.12, w * 0.95, ['rgba(143,163,174,0.26)', 'rgba(143,163,174,0)'], [0, 1]));
+  c.drawRect(all, radial(w * 0.8, h * 0.3, w * 0.8, ['rgba(181,112,58,0.30)', 'rgba(181,112,58,0)'], [0, 1]));
+  const glass = ['122,74,30', '46,63,51', '140,106,58', '59,42,34', '94,106,102', '107,44,30', '168,138,88'];
+  for (let shelf = 0; shelf < 3; shelf++) {
+    const y = h * (0.24 + shelf * 0.235);
+    let x = -10 * u;
+    for (let i = 0; x < w; i++) {
+      const n = noise(shelf * 19 + i * 3);
+      const bw = (24 + 16 * n) * u, bh = (70 + 38 * noise(shelf * 7 + i)) * u;
+      const color = `rgba(${glass[Math.floor(noise(shelf * 11 + i * 5) * 7)]},0.62)`;
+      block(x, y - bh, bw, bh, 5, color, 7);
+      block(x + bw * 0.33, y - bh - 26 * u, bw * 0.34, 32 * u, 3, color, 7);
+      block(x + bw * 0.16, y - bh + 10 * u, bw * 0.1, bh * 0.6, 2, 'rgba(232,226,210,0.2)', 7);
+      if (n > 0.45) block(x + bw * 0.1, y - bh * 0.55, bw * 0.8, bh * 0.3, 2, 'rgba(207,194,164,0.3)', 7);
+      x += bw + (7 + 12 * n) * u;
+    }
+    block(-20, y, w + 40, 9 * u, 2, 'rgba(10,8,7,0.95)', 7);
+    block(-20, y - 2 * u, w + 40, 2.5 * u, 1, 'rgba(164,123,78,0.5)', 7);
+  }
+  block(-30, h * 0.86, w + 60, h * 0.3, 1, '#3A2114', 5);
+  block(-30, h * 0.86, w + 60, 5 * u, 1, 'rgba(185,138,90,0.55)', 5);
+  c.drawRect(all, radial(w / 2, h * 0.46, Math.max(w, h) * 0.75, ['rgba(0,0,0,0.12)', 'rgba(0,0,0,0.72)'], [0, 1]));
+  surface.flush();
+  canvas.drawImageRectOptions(
+    surface.makeImageSnapshot(), all, Skia.XYWHRect(0, 0, stage.width, stage.height),
+    FilterMode.Linear, MipmapMode.None, fill('white'),
+  );
 }
 
 /** Droplets of condensation, thicker towards the base. */
@@ -379,17 +354,10 @@ function drawCan(canvas: SkCanvas, shape: ContainerShape): void {
   canvas.drawLine(-48, -2, 40, -2, stroke('rgba(255,255,255,0.6)', 1.2));
 }
 
-function record(width: number, height: number, draw: (canvas: SkCanvas) => void): SkPicture {
-  const recorder = Skia.PictureRecorder();
-  draw(recorder.beginRecording(Skia.XYWHRect(-width, -height, width * 2, height * 2)));
-  return recorder.finishRecordingAsPicture();
-}
-
-export function createArt(shape: ContainerShape, stage: Stage): Art {
+export function createArt(shape: ContainerShape, stage: Stage, backBar: boolean): Art {
   const isGlass = shape.type === 'pint' || shape.type === 'mug';
   const w = shape.cavity[2] + 4;
   const hw = isGlass ? w : 54;
-
 
   // Lacing: the ragged rings that foam leaves behind on the glass.
   const lacing = Skia.Path.Make();
@@ -415,7 +383,8 @@ export function createArt(shape: ContainerShape, stage: Stage): Art {
     cavity: outline(shape.cavity),
     path: Skia.Path.Make(),
     baseGlow: isGlass ? oval(0, shape.height - 14, wallAt(shape, shape.height - 20) * 0.92, 11) : Skia.Path.Make(),
-    backdrop: record(stage.width, stage.height, (canvas) => drawBackdrop(canvas, stage)),
+    backdrop: record(stage.width, stage.height, 
+      (canvas) => (backBar ? drawBackBar(canvas, stage) : drawBackdrop(canvas, stage))),
     back: record(200, 500, isGlass
       ? (canvas) => drawTumblerBack(canvas, shape)
       : shape.type === 'bottle' ? (canvas) => drawBottleBack(canvas, shape) : noop),
@@ -631,20 +600,6 @@ function drawTap(canvas: SkCanvas, sim: Sim, art: Art): void {
   }
 }
 
-function slugWidth(sim: Sim, slugs: Slug[], i: number, from: number, to: number): number {
-  const s = slugs[i];
-  const v = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
-  let w = s.w0 * Math.sqrt(s.v0 / Math.max(v, s.v0));
-  // Surface tension: ripples grow along the jet as it thins.
-  const grow = Math.min(1, s.age * 2.4);
-  const born = sim.time - s.age;
-  w *= 1 + grow * (0.10 * Math.sin(born * 23 + s.age * 9) + 0.07 * Math.sin(born * 57 - s.age * 14));
-  // Free ends pinch to a point; the end at the lip stays full width.
-  const tail = to === slugs.length && s.age < 0.05 ? 99 : to - 1 - i;
-  const nose = i - from;
-  return w * Math.min(1, (nose + 0.35) / 3.5, (tail + 0.35) / 3.5);
-}
-
 /** Continue `path` smoothly through points, using them as curve controls. */
 function curveThrough(path: SkPath, pts: number[]): void {
   const n = pts.length;
@@ -672,7 +627,7 @@ function traceRibbon(
     const s = slugs[i];
     const v = Math.max(1, Math.sqrt(s.vx * s.vx + s.vy * s.vy));
     const px = -s.vy / v, py = s.vx / v;
-    const w = slugWidth(sim, slugs, i, from, to);
+    const w = slugWidth(sim, slugs, i, from, to, 0);
     const part = foam ? Math.min(0.75, s.foam) : share;
     const half = (w / 2) * part;
     // Foam floats, so it rides the upper edge of the stream.
@@ -696,22 +651,6 @@ function traceRibbon(
   path.lineTo(back[0], back[1]);
   curveThrough(path, back);
   path.close();
-}
-
-/** Screen positions of the lip, the surface at the mouth, and "inwards". */
-function streamRoot(sim: Sim): number[] {
-  const { shape, nx, lipSide } = sim;
-  if (sim.flowRate <= 0 || Math.abs(nx) < 0.05) return [];
-  const lip = shape.mouth * lipSide;
-  const deepest = lip - lipSide * Math.min(shape.opening, 2 * shape.mouth);
-  const ripple = sim.wave[lipSide > 0 ? WAVE_N - 1 : 0];
-  let x = (Math.min(sim.foamT, sim.beerT) - ripple) / nx;
-  x = lipSide > 0 ? Math.max(deepest, Math.min(lip - 2, x)) : Math.min(deepest, Math.max(lip + 2, x));
-  const a = toScreen(sim, lip, 0);
-  const b = toScreen(sim, x, 0);
-  const c = Math.cos(sim.alpha), s = Math.sin(sim.alpha);
-  const back = Math.min(16, Math.abs(lip - x) * 0.6);
-  return [a[0], a[1], b[0], b[1], -s * back, c * back];
 }
 
 function drawStream(canvas: SkCanvas, sim: Sim, art: Art): void {
@@ -795,13 +734,6 @@ export function drawFrame(canvas: SkCanvas, sim: Sim, art: Art, stage: Stage): v
     canvas.restore();
   }
   canvas.restore();
-}
-
-export function recordFrame(sim: Sim, art: Art, stage: Stage): SkPicture {
-  const recorder = Skia.PictureRecorder();
-  const canvas = recorder.beginRecording(Skia.XYWHRect(0, 0, stage.width, stage.height));
-  drawFrame(canvas, sim, art, stage);
-  return recorder.finishRecordingAsPicture();
 }
 
 export type { Art };

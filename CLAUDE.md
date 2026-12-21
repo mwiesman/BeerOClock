@@ -73,8 +73,10 @@ app/                               ← all screens (Expo Router)
 ```
 
 ## Pour Scene (`src/pour/`)
-- `simulation.ts` is the physics, `render.ts` the drawing. Tune how a vessel looks and pours in `containers.ts`. Don't script the liquid: change the physics.
-- Both files run as **worklets** on the UI thread. Declare helpers above their callers, and only call other worklets. Mistakes crash on device but not on web; `worklets.test.ts` catches them.
+- `simulation.ts` is the physics. `render.ts` (Classic, Back Bar) and `styles/` (the rest) are the drawing; every style draws the same simulation. Tune how a vessel looks and pours in `containers.ts`. Don't script the liquid: change the physics.
+- To add a style: list it in `src/data/pourStyles.ts`, draw it in `src/pour/styles/`, add it to `styles/index.ts`, and give it an unlock rule in `src/utils/pourStyles.ts`.
+- The pour scene is exempt from the color-token and skeuomorphic rules. Never flash faster than 3 times a second.
+- All of these files run as **worklets** on the UI thread. Declare helpers above their callers, and only call other worklets. Mistakes crash on device but not on web; `worklets.test.ts` catches them.
 - iOS and Android accelerometers have opposite signs. Always go through `gravityFromAccelerometer`.
 
 ## Development

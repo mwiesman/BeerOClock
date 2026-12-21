@@ -227,6 +227,12 @@ function disturb(sim: Sim, s: number, width: number, velocity: number): void {
   }
 }
 
+/** Somebody tapped the glass: shiver the surface and shake some bubbles loose. */
+export function knock(sim: Sim): void {
+  disturb(sim, 0.25 + rand(sim) * 0.5, 0.12, sim.beer > 20 ? 70 : 0);
+  sim.agitation = Math.min(1, sim.agitation + 0.5);
+}
+
 function stepWaves(sim: Sim, dt: number): void {
   const { wave, waveV } = sim;
   const span = Math.max(12, sim.uR - sim.uL);

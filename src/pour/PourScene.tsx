@@ -5,8 +5,10 @@ import type { SkPicture } from '@shopify/react-native-skia';
 import { runOnJS, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { ContainerType, SHAPES } from './containers';
 import type { Vector } from './gravity';
-import { Art, createArt, recordFrame, Stage } from './render';
-import { createSim, PHASE_DONE, PHASE_POURING, PHASE_READY, Sim, stepSim } from './simulation';
+import type { PourStyle } from '../data/pourStyles';
+import type { Stage } from './draw';
+import { createSim, knock, PHASE_DONE, PHASE_POURING, PHASE_READY, Sim, stepSim } from './simulation';
+import { createScenery, recordScene, Scenery } from './styles';
 import { useGravity } from './useGravity';
 
 export type PourPhase = 'filling' | 'ready' | 'pouring' | 'done';
@@ -21,13 +23,20 @@ export interface PourStatus {
 
 interface PourSceneProps {
   container: ContainerType;
+  /** Can change mid-pour: the same beer carries on in the new style. */
+  style: PourStyle;
+  /** Beers poured out before this one. */
+  poured: number;
   onStatus: (status: PourStatus) => void;
+  /** The glass was tapped. */
+  onKnock: () => void;
 }
 
-interface World { sim: Sim; art: Art; phase: number; stalled: boolean }
+interface World { sim: Sim; scenery: Scenery; phase: number; stalled: boolean; knocks: number }
 
 const UPRIGHT: Vector = { x: 0, y: 1 };
 const STALL_SECONDS = 1.1;
+const TAP_SLOP = 10; // px a finger may wander and still count as a tap
 
 function emptyPicture(): SkPicture {
   const recorder = Skia.PictureRecorder();
@@ -41,13 +50,14 @@ function layoutStage(container: ContainerType, width: number, height: number): S
   return { width, height, cx: width / 2, cy: height * 0.54, scale };
 }
 
-function Scene({ container, onStatus, width, height }: PourSceneProps & { width: number; height: number }) {
+function Scene({ container, style, poured, onStatus, onKnock, width, height }: PourSceneProps & { width: number; height: number }) {
   const shape = SHAPES[container];
   const stage = useMemo(() => layoutStage(container, width, height), [container, width, height]);
   const seed = useMemo(() => 1 + Math.floor(Math.random() * 1e6), []);
 
   const gravity = useSharedValue<Vector>(UPRIGHT);
   const drag = useSharedValue(0);
+  const knocks = useSharedValue(0);
   const hasSensor = useGravity(gravity);
 
   // The world lives entirely on the UI thread: it is created there on the
@@ -67,13 +77,22 @@ function Scene({ container, onStatus, width, height }: PourSceneProps & { width:
     if (world.value === null) {
       const halfW = stage.width / 2 / stage.scale;
       const halfH = Math.max(stage.cy, stage.height - stage.cy) / stage.scale;
-      world.value = { sim: createSim(shape, halfW, halfH, seed), art: createArt(shape, stage), phase: 0, stalled: false };
+      world.value = {
+        sim: createSim(shape, halfW, halfH, seed),
+        scenery: createScenery(style, shape, stage, poured),
+        phase: 0, stalled: false, knocks: 0,
+      };
     }
     const w = world.value;
+    if (w.scenery.style !== style) w.scenery = createScenery(style, shape, stage, poured);
+    if (w.knocks !== knocks.value) {
+      w.knocks = knocks.value;
+      knock(w.sim);
+    }
     const dt = (frame.timeSincePreviousFrame ?? 16) / 1000;
     if (hasSensor) stepSim(w.sim, dt, gravity.value.x, gravity.value.y, 0);
     else stepSim(w.sim, dt, 0, 1, drag.value);
-    picture.value = recordFrame(w.sim, w.art, stage);
+    picture.value = recordScene(w.sim, w.scenery, stage);
 
     const stalled = w.sim.stalled > STALL_SECONDS;
     if (w.sim.phase !== w.phase || stalled !== w.stalled) {
@@ -88,12 +107,22 @@ function Scene({ container, onStatus, width, height }: PourSceneProps & { width:
     onStartShouldSetPanResponder: () => true,
     onPanResponderGrant: () => { dragFrom.current = drag.value; },
     onPanResponderMove: (_, g) => {
+      if (hasSensor) return;
       drag.value = Math.max(-2.4, Math.min(2.4, dragFrom.current + g.dx / 85));
     },
-  }), [drag]);
+    onPanResponderRelease: (_, g) => {
+      if (Math.abs(g.dx) > TAP_SLOP || Math.abs(g.dy) > TAP_SLOP) return;
+      const reach = 24;
+      const onGlass = Math.abs(g.x0 - stage.cx) < shape.halfWidth * stage.scale + reach
+        && Math.abs(g.y0 - stage.cy) < (shape.height / 2) * stage.scale + reach;
+      if (!onGlass) return;
+      knocks.value += 1;
+      onKnock();
+    },
+  }), [drag, knocks, hasSensor, stage, shape, onKnock]);
 
   return (
-    <View style={StyleSheet.absoluteFill} {...(hasSensor ? {} : pan.panHandlers)}>
+    <View style={StyleSheet.absoluteFill} {...pan.panHandlers}>
       <Canvas style={StyleSheet.absoluteFill}>
         <Picture picture={picture} />
       </Canvas>

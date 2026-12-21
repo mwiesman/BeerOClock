@@ -11,6 +11,8 @@ import {
   saveGlassStyle,
   GlassStyle,
 } from '../src/utils/storage';
+import { POUR_STYLES, PourStyle, PourStyleInfo, PourStylePreference } from '../src/data/pourStyles';
+import { getPourProgress, getPourStyle, savePourStyle } from '../src/utils/pourStyles';
 import ScreenBackground from '../src/components/ScreenBackground';
 import Card from '../src/components/Card';
 import Button from '../src/components/Button';
@@ -31,12 +33,18 @@ export default function SettingsScreen() {
   const [coldOneTime, setColdOneTime] = useState<number | null>(null);
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [glassStyle, setGlassStyle] = useState<GlassStyle>('random');
+  const [pourStyle, setPourStyle] = useState<PourStylePreference>('classic');
+  const [unlocked, setUnlocked] = useState<PourStyle[]>(['classic']);
+  const [hint, setHint] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       getColdOneTime().then(setColdOneTime).catch(() => {});
       getRemindersEnabled().then(setRemindersEnabled).catch(() => {});
       getGlassStyle().then(setGlassStyle).catch(() => {});
+      getPourStyle().then(setPourStyle).catch(() => {});
+      getPourProgress().then((p) => setUnlocked(p.unlocked)).catch(() => {});
+      setHint(null);
     }, [])
   );
 
@@ -48,6 +56,34 @@ export default function SettingsScreen() {
   const selectGlass = async (style: GlassStyle) => {
     setGlassStyle(style);
     await saveGlassStyle(style);
+  };
+
+  const selectPourStyle = async (style: PourStylePreference) => {
+    setHint(null);
+    setPourStyle(style);
+    await savePourStyle(style);
+  };
+
+  const renderPourStyle = (info: PourStyleInfo) => {
+    const locked = !unlocked.includes(info.id);
+    const selected = pourStyle === info.id;
+    const label = locked && info.secret ? '???' : info.name;
+    return (
+      <Pressable
+        key={info.id}
+        onPress={() => (locked ? setHint(info.hint) : selectPourStyle(info.id))}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        accessibilityLabel={locked ? `${info.secret ? 'Secret style' : info.name}, locked` : info.name}
+        accessibilityHint={locked ? 'Shows a hint' : undefined}
+        style={[styles.glassOption, selected && styles.glassOptionSelected, locked && styles.glassOptionLocked]}
+      >
+        <Text style={[styles.glassOptionLabel, selected && styles.glassOptionLabelSelected]}>{label}</Text>
+        <Text style={[styles.glassOptionDesc, selected && styles.glassOptionDescSelected, locked && styles.glassOptionDescLocked]}>
+          {locked ? 'Locked' : info.desc}
+        </Text>
+      </Pressable>
+    );
   };
 
   const handleTip = async (productId: TipProductId) => {
@@ -127,6 +163,32 @@ export default function SettingsScreen() {
               );
             })}
           </View>
+        </Card>
+
+        <SectionHeader title="Pour Style" />
+
+        <Card style={styles.row}>
+          <Text style={styles.rowLabel}>Pour One Out Style</Text>
+          <Text style={styles.rowHint}>
+            {hint ?? (unlocked.length < POUR_STYLES.length
+              ? `${unlocked.length} of ${POUR_STYLES.length} unlocked. Tap a locked one for a hint.`
+              : 'All unlocked. Respect.')}
+          </Text>
+          <View style={styles.glassOptions}>
+            {POUR_STYLES.map(renderPourStyle)}
+          </View>
+          {unlocked.length > 1 && (
+            <View style={styles.shuffleRow}>
+              <Text style={styles.rowLabel}>Surprise me every time</Text>
+              <Switch
+                value={pourStyle === 'random'}
+                onValueChange={(on) => selectPourStyle(on ? 'random' : 'classic')}
+                accessibilityLabel="Surprise me with a different pour style every time"
+                trackColor={{ false: colors.grayLight, true: colors.amberLight }}
+                thumbColor={pourStyle === 'random' ? colors.amber : colors.gray}
+              />
+            </View>
+          )}
           <Button
             title="Pour One Out"
             variant="primary"
@@ -247,6 +309,17 @@ const styles = StyleSheet.create({
     borderColor: colors.amber,
     backgroundColor: colors.creamDark,
   },
+  glassOptionLocked: {
+    backgroundColor: colors.grayLight,
+    borderStyle: 'dashed',
+    borderColor: colors.gray,
+  },
+  shuffleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+  },
   glassOptionLabel: {
     fontSize: fontSize.sm,
     fontWeight: 'bold',
@@ -262,6 +335,9 @@ const styles = StyleSheet.create({
   },
   glassOptionDescSelected: {
     color: colors.amberDark,
+  },
+  glassOptionDescLocked: {
+    color: colors.grayDark,
   },
   pourButton: {
     marginTop: spacing.md,

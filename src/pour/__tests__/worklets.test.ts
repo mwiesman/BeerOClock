@@ -6,7 +6,8 @@
  * and pours a whole beer in there.
  */
 import { ALL_CONTAINERS, SHAPES } from '../containers';
-import * as render from '../render';
+import { POUR_STYLES } from '../../data/pourStyles';
+import * as styles from '../styles';
 import * as simulation from '../simulation';
 
 // Node's own module; the app itself has no use for Node typings.
@@ -22,7 +23,10 @@ jest.mock('@shopify/react-native-skia', () => {
     });
     return proxy;
   };
-  const names = ['BlurStyle', 'ClipOp', 'FillType', 'PaintStyle', 'StrokeCap', 'StrokeJoin', 'TileMode'];
+  const names = [
+    'BlendMode', 'BlurStyle', 'ClipOp', 'FillType', 'FilterMode', 'MipmapMode', 'PaintStyle', 'StrokeCap',
+    'StrokeJoin', 'TileMode',
+  ];
   return { Skia: make(), ...Object.fromEntries(names.map((n) => [n, { Normal: 0 }])) };
 });
 
@@ -60,7 +64,9 @@ function transplant(root: Worklet, context: object) {
   return { fn, problems };
 }
 
-test.each(ALL_CONTAINERS)('pouring a %s works in an isolated UI runtime', (type) => {
+const everyCombination = POUR_STYLES.flatMap(({ id }) => ALL_CONTAINERS.map((type) => [id, type] as const));
+
+test.each(everyCombination)('%s: pouring a %s works in an isolated UI runtime', (style, type) => {
   const context = vm.createContext({});
   const load = (fn: unknown) => {
     const { fn: moved, problems } = transplant(fn as Worklet, context);
@@ -69,16 +75,18 @@ test.each(ALL_CONTAINERS)('pouring a %s works in an isolated UI runtime', (type)
   };
   const createSim = load(simulation.createSim);
   const stepSim = load(simulation.stepSim);
-  const createArt = load(render.createArt);
-  const recordFrame = load(render.recordFrame);
+  const knock = load(simulation.knock);
+  const createScenery = load(styles.createScenery);
+  const recordScene = load(styles.recordScene);
 
   const stage = { width: 390, height: 844, cx: 195, cy: 456, scale: 1.2 };
   const sim = createSim(SHAPES[type], 160, 380, 3);
-  const art = createArt(SHAPES[type], stage);
+  const scenery = createScenery(style, SHAPES[type], stage, 7);
   for (let t = 0; t < 14; t += 1 / 60) {
     const angle = Math.max(0, Math.min(2.2, (t - 4.5) * 0.9));
     stepSim(sim, 1 / 60, Math.sin(angle), Math.cos(angle), 0);
-    recordFrame(sim, art, stage);
+    if (Math.abs(t - 4) < 1 / 120) knock(sim);
+    recordScene(sim, scenery, stage);
   }
   expect(sim.phase).toBe(simulation.PHASE_DONE);
 });

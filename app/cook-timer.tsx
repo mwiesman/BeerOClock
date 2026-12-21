@@ -9,6 +9,8 @@ import {
   toColdOnes,
   getRemindersEnabled,
 } from '../src/utils/storage';
+import { recordCook } from '../src/utils/pourStyles';
+import { PourStyle, pourStyleInfo } from '../src/data/pourStyles';
 import { recipes, RecipeStep } from '../src/data/recipes';
 import { recipeIconMap, BeerIcon, FireIcon } from '../src/components/icons/RecipeIcons';
 import ScreenBackground from '../src/components/ScreenBackground';
@@ -27,6 +29,7 @@ export default function CookTimerScreen() {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [cookState, setCookState] = useState<CookState>('ready');
   const [remaining, setRemaining] = useState(0);
+  const [unlocked, setUnlocked] = useState<PourStyle[]>([]);
 
   // Global elapsed time across ALL steps for Cold One tracking
   const globalElapsedRef = useRef(0);
@@ -120,6 +123,12 @@ export default function CookTimerScreen() {
     }
   }, [recipe, currentStepIndex, clearTimer]);
 
+  // Long cooks earn a pour style.
+  useEffect(() => {
+    if (cookState !== 'finished' || !recipe || !coldOneTime) return;
+    recordCook(toColdOnes(recipe.totalTimeMinutes, coldOneTime)).then(setUnlocked).catch(() => {});
+  }, [cookState, recipe, coldOneTime]);
+
   const confirmQuit = useCallback(() => {
     Alert.alert(
       'Quit Cooking?',
@@ -179,6 +188,13 @@ export default function CookTimerScreen() {
                   That was about {formatColdOnes(totalColdOnes)}
                 </Text>
               </View>
+            </Card>
+          )}
+          {unlocked.length > 0 && (
+            <Card variant="dark" style={styles.summaryCard}>
+              <Text style={styles.unlockText}>
+                {`New pour style unlocked: ${pourStyleInfo(unlocked[0]).name}. Find it in Settings.`}
+              </Text>
             </Card>
           )}
           <Button title="Back to Home" onPress={() => router.dismissAll()} />
@@ -320,6 +336,12 @@ const styles = StyleSheet.create({
   buttonContainer: {
     width: '100%',
     gap: spacing.md,
+  },
+  unlockText: {
+    fontSize: fontSize.md,
+    fontWeight: '600',
+    color: colors.amberLight,
+    textAlign: 'center',
   },
   heading: {
     fontSize: fontSize.xxl,
