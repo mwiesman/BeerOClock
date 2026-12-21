@@ -36,7 +36,7 @@ interface Art {
   path: SkPath;
   foamDots: number[];
   paints: Record<
-    | 'beer' | 'beerDepth' | 'underFoam' | 'surface' | 'surfaceEdge' | 'foam' | 'foamShade' | 'foamTop'
+    | 'film' | 'beer' | 'beerDepth' | 'underFoam' | 'surface' | 'surfaceEdge' | 'foam' | 'foamShade' | 'foamTop'
     | 'foamDot' | 'foamGlint' | 'fizz' | 'glug' | 'glugEdge' | 'glint' | 'lacing' | 'baseGlow'
     | 'stream' | 'streamCore' | 'streamGlint' | 'dropGlint' | 'streamFoam' | 'mist',
     SkPaint
@@ -424,6 +424,7 @@ export function createArt(shape: ContainerShape, stage: Stage): Art {
       : shape.type === 'bottle' ? (canvas) => drawBottleFront(canvas, shape) : (canvas) => drawCan(canvas, shape)),
     cap: record(60, 60, drawCap),
     paints: {
+      film: stroke('rgba(236,150,24,0.9)', 7),
       beer,
       beerDepth: linear(0, 0, 0, shape.height,
         ['rgba(255,214,110,0.30)', 'rgba(255,190,70,0)', 'rgba(120,48,2,0.42)'], [0, 0.4, 1]),
@@ -489,6 +490,22 @@ function drawLiquid(canvas: SkCanvas, sim: Sim, art: Art): void {
   if (sim.phase !== PHASE_FILLING && left < 0.86) {
     paints.lacing.setAlphaf(Math.min(0.12, (0.86 - left) * 0.4));
     canvas.drawPath(art.lacing, paints.lacing);
+  }
+
+  if (sim.flowEase > 0.02) {
+    // Beer still running along the lower wall to the lip (half the stroke is
+    // outside the cavity, so it reads as a thin wet film).
+    const wall = sim.shape.cavity;
+    const n = wall.length;
+    path.rewind();
+    for (let i = 0; i < n / 2; i += 2) {
+      const k = sim.lipSide > 0 ? 2 + i : (n - i) % n;
+      if (wall[k + 1] > sim.shape.height * 0.85) break; // the wall, not the rounded base
+      if (i === 0) path.moveTo(wall[k], wall[k + 1]);
+      else path.lineTo(wall[k], wall[k + 1]);
+    }
+    paints.film.setAlphaf(0.9 * sim.flowEase);
+    canvas.drawPath(path, paints.film);
   }
 
   if (sim.beer > 20) {

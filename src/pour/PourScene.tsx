@@ -88,7 +88,7 @@ function Scene({ container, onStatus, width, height }: PourSceneProps & { width:
     onStartShouldSetPanResponder: () => true,
     onPanResponderGrant: () => { dragFrom.current = drag.value; },
     onPanResponderMove: (_, g) => {
-      drag.value = Math.max(-2.4, Math.min(2.4, dragFrom.current + g.dx / 110));
+      drag.value = Math.max(-2.4, Math.min(2.4, dragFrom.current + g.dx / 85));
     },
   }), [drag]);
 

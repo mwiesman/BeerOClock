@@ -33,7 +33,14 @@ const SLOSH_COUPLING = 0.32; // how much the walls drag the beer as you turn
 const FILL_DELAY = 0.35;
 const FILL_TIME = 2.7;
 const MAX_FILL_TILT = 0.2; // the tap keeps running, so don't let it spill early
-const DREGS = 0.14; // below this share of the cavity the last film trickles out
+const DREGS = 0.22; // below this share of the cavity the rest runs out along the wall
+const DREGS_TILT = 1.3; // rad; how far over (~75°) before it does
+const CLING = 1.7; // liquid this shallow is held back at the lip by surface tension
+// Flow, as a share of the cavity per second, that keeps a stream together. It
+// takes more to start one than to sustain it, so it doesn't sputter.
+const STREAM_START = 0.03;
+const STREAM_HOLD = 0.016;
+const DRIP_STOP = 0.008; // any slower and it doesn't leave the lip at all
 const EMPTY = 0.022;
 
 export interface Slug {
@@ -358,15 +365,24 @@ function stepPour(sim: Sim, dt: number): void {
     }
   }
 
-  let beerOut = shape.flow * Math.pow(beerHead, 1.5) * throttle;
-  let foamOut = 0.4 * shape.flow * Math.max(0, Math.pow(foamHead, 1.5) - Math.pow(beerHead, 1.5));
+  // Without the cling, flow would only ever fade towards zero and a glass held
+  // still would dribble for half a minute.
+  const beerRun = Math.pow(Math.max(0, beerHead - CLING), 1.5);
+  const foamRun = Math.pow(Math.max(0, foamHead - CLING), 1.5);
+  let beerOut = shape.flow * beerRun * throttle;
+  let foamOut = 0.4 * shape.flow * Math.max(0, foamRun - beerRun);
 
-  // The last mouthful clings to the wall and trickles out once you tip far enough.
+  if (beerOut + foamOut < DRIP_STOP * sim.capacity) {
+    beerOut = 0;
+    foamOut = 0;
+  }
+
+  // The last mouthful runs down the wall and out once you tip far enough.
   const left = (sim.beer + sim.foam) / sim.capacity;
-  if (Math.abs(sim.theta) > 1.33 && left < DREGS) {
-    const trickle = sim.capacity * 0.045;
-    beerOut = Math.max(beerOut, sim.beer > 0 ? trickle : 0);
-    foamOut = Math.max(foamOut, trickle * 0.5);
+  if (Math.abs(sim.theta) > DREGS_TILT && left < DREGS) {
+    const run = sim.capacity * (0.05 + 0.09 * clamp((Math.abs(sim.theta) - DREGS_TILT) / 0.5, 0, 1));
+    beerOut = Math.max(beerOut, run);
+    foamOut = Math.max(foamOut, run * (sim.beer > 0 ? 0.3 : 1));
   }
 
   beerOut = Math.min(beerOut, sim.beer / dt);
@@ -393,13 +409,13 @@ function stepPour(sim: Sim, dt: number): void {
   const [dx, dy] = screen(side * ny * cp + nx * sp, -side * nx * cp + ny * sp);
 
   const rate = out * dt;
-  const steady = sim.capacity * 0.055;
+  const last = sim.slugs.length ? sim.slugs[sim.slugs.length - 1] : null;
+  const broken = !last || last.age > 0.05;
+  const steady = sim.capacity * (broken ? STREAM_START : STREAM_HOLD);
   if (out > steady) {
     const h = clamp(Math.max(sim.head, Math.sqrt(out) * 0.1), 3, shape.sealed ? shape.opening * 0.92 : 64);
     const v = 60 + Math.sqrt(2 * G * Math.min(h, 40)) * 0.42;
     const [ux, uy] = screen(-nx * h * 0.5, -ny * h * 0.5);
-    const last = sim.slugs.length ? sim.slugs[sim.slugs.length - 1] : null;
-    const broken = !last || last.age > 0.05;
     sim.slugs.push({
       x: lx + ux, y: ly + uy, vx: dx * v, vy: dy * v,
       w0: h, v0: v, age: 0, seed: rand(sim), foam: out > 0 ? foamOut / out : 0, gap: broken,
@@ -527,7 +543,7 @@ export function stepSim(sim: Sim, frameDt: number, gsx: number, gsy: number, alp
 
   stepStream(sim, dt);
   sim.flowRate = 0;
-  if (sim.phase === PHASE_READY || sim.phase === PHASE_POURING) stepPour(sim, dt);
+  if (sim.phase !== PHASE_FILLING) stepPour(sim, dt);
   stepBubbles(sim, dt);
 
   sim.flowEase += ((sim.flowRate > 0 ? 1 : 0) - sim.flowEase) * Math.min(1, dt * 8);
@@ -544,8 +560,7 @@ export function stepSim(sim: Sim, frameDt: number, gsx: number, gsy: number, alp
   if (sim.phase === PHASE_READY && sim.flowRate > sim.capacity * 0.03) setPhase(sim, PHASE_POURING);
   if (sim.phase === PHASE_POURING) {
     if (left < EMPTY) {
-      sim.beer = 0;
-      setPhase(sim, PHASE_DONE);
+      setPhase(sim, PHASE_DONE); // the last drops keep running out
     } else if (!tipped && sim.flowRate <= 0) {
       setPhase(sim, PHASE_READY);
     }

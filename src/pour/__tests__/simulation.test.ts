@@ -77,6 +77,28 @@ describe.each(ALL_CONTAINERS)('pouring the %s', (type) => {
     expect(sim.stalled).toBeGreaterThan(1);
   });
 
+  test('stopping partway does not leave it dribbling', () => {
+    const sim = served(type);
+    for (let a = 0; a < 70; a++) hold(sim, FRAME / 2, a);
+    let streamEnd = 0;
+    let lastDrip = 0;
+    for (let t = 0; t < 12; t += FRAME) {
+      hold(sim, FRAME / 2, 70);
+      if (sim.flowRate <= 0) continue;
+      lastDrip = t;
+      if (sim.slugs.length && sim.slugs[sim.slugs.length - 1].age === 0) streamEnd = t;
+    }
+    expect(lastDrip - streamEnd).toBeLessThan(2.5);
+    expect(sim.stalled).toBeGreaterThan(1.1);
+  });
+
+  test('a slow, jerky tilt still drains every drop', () => {
+    const sim = served(type);
+    for (let t = 0; t < 14; t += FRAME) hold(sim, FRAME / 2, Math.min(125, Math.floor(t / 0.7) * 12));
+    expect(sim.phase).toBe(PHASE_DONE);
+    expect(left(sim)).toBeLessThan(0.002);
+  });
+
   test.each([[1], [-1]])('pours from the lower lip (direction %i)', (dir) => {
     const sim = served(type);
     let started = false;
