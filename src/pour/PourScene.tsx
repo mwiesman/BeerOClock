@@ -1,0 +1,117 @@
+import { useMemo, useRef, useState } from 'react';
+import { PanResponder, StyleSheet, View } from 'react-native';
+import { Canvas, Picture, Skia } from '@shopify/react-native-skia';
+import type { SkPicture } from '@shopify/react-native-skia';
+import { runOnJS, useFrameCallback, useSharedValue } from 'react-native-reanimated';
+import { ContainerType, SHAPES } from './containers';
+import type { Vector } from './gravity';
+import { Art, createArt, recordFrame, Stage } from './render';
+import { createSim, PHASE_DONE, PHASE_POURING, PHASE_READY, Sim, stepSim } from './simulation';
+import { useGravity } from './useGravity';
+
+export type PourPhase = 'filling' | 'ready' | 'pouring' | 'done';
+
+export interface PourStatus {
+  phase: PourPhase;
+  /** Tipped, but not far enough for any more beer to reach the lip. */
+  stalled: boolean;
+  /** No motion sensor here: drag sideways to tip the glass instead. */
+  dragToTip: boolean;
+}
+
+interface PourSceneProps {
+  container: ContainerType;
+  onStatus: (status: PourStatus) => void;
+}
+
+interface World { sim: Sim; art: Art; phase: number; stalled: boolean }
+
+const UPRIGHT: Vector = { x: 0, y: 1 };
+const STALL_SECONDS = 1.1;
+
+function emptyPicture(): SkPicture {
+  const recorder = Skia.PictureRecorder();
+  recorder.beginRecording(Skia.XYWHRect(0, 0, 1, 1));
+  return recorder.finishRecordingAsPicture();
+}
+
+function layoutStage(container: ContainerType, width: number, height: number): Stage {
+  const shape = SHAPES[container];
+  const scale = Math.min((width * 0.62) / (shape.halfWidth * 2), (height * 0.5) / shape.height);
+  return { width, height, cx: width / 2, cy: height * 0.54, scale };
+}
+
+function Scene({ container, onStatus, width, height }: PourSceneProps & { width: number; height: number }) {
+  const shape = SHAPES[container];
+  const stage = useMemo(() => layoutStage(container, width, height), [container, width, height]);
+  const seed = useMemo(() => 1 + Math.floor(Math.random() * 1e6), []);
+
+  const gravity = useSharedValue<Vector>(UPRIGHT);
+  const drag = useSharedValue(0);
+  const hasSensor = useGravity(gravity);
+
+  // The world lives entirely on the UI thread: it is created there on the
+  // first frame and mutated in place, so React never re-renders while pouring.
+  const world = useSharedValue<World | null>(null);
+  const picture = useSharedValue<SkPicture>(useMemo(emptyPicture, []));
+
+  const status = useRef<PourStatus>({ phase: 'filling', stalled: false, dragToTip: false });
+  const report = (phase: number, stalled: boolean) => {
+    const name = phase === PHASE_DONE ? 'done' : phase === PHASE_POURING ? 'pouring' : phase === PHASE_READY ? 'ready' : 'filling';
+    status.current = { phase: name, stalled, dragToTip: !hasSensor };
+    onStatus(status.current);
+  };
+
+  useFrameCallback((frame) => {
+    'worklet';
+    if (world.value === null) {
+      const halfW = stage.width / 2 / stage.scale;
+      const halfH = Math.max(stage.cy, stage.height - stage.cy) / stage.scale;
+      world.value = { sim: createSim(shape, halfW, halfH, seed), art: createArt(shape, stage), phase: 0, stalled: false };
+    }
+    const w = world.value;
+    const dt = (frame.timeSincePreviousFrame ?? 16) / 1000;
+    if (hasSensor) stepSim(w.sim, dt, gravity.value.x, gravity.value.y, 0);
+    else stepSim(w.sim, dt, 0, 1, drag.value);
+    picture.value = recordFrame(w.sim, w.art, stage);
+
+    const stalled = w.sim.stalled > STALL_SECONDS;
+    if (w.sim.phase !== w.phase || stalled !== w.stalled) {
+      w.phase = w.sim.phase;
+      w.stalled = stalled;
+      runOnJS(report)(w.phase, stalled);
+    }
+  });
+
+  const dragFrom = useRef(0);
+  const pan = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onPanResponderGrant: () => { dragFrom.current = drag.value; },
+    onPanResponderMove: (_, g) => {
+      drag.value = Math.max(-2.4, Math.min(2.4, dragFrom.current + g.dx / 110));
+    },
+  }), [drag]);
+
+  return (
+    <View style={StyleSheet.absoluteFill} {...(hasSensor ? {} : pan.panHandlers)}>
+      <Canvas style={StyleSheet.absoluteFill}>
+        <Picture picture={picture} />
+      </Canvas>
+    </View>
+  );
+}
+
+/** The animated glass, beer and stream behind the "Pour One Out" screen. */
+export default function PourScene(props: PourSceneProps) {
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  return (
+    <View
+      style={StyleSheet.absoluteFill}
+      onLayout={({ nativeEvent: { layout } }) => {
+        setSize((prev) => prev ?? { width: layout.width, height: layout.height });
+      }}
+    >
+      {size && size.width > 0 && <Scene key={props.container} {...props} {...size} />}
+    </View>
+  );
+}

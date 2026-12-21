@@ -12,7 +12,7 @@ Beer O'Clock is a cross-platform mobile app that translates cooking times into "
 
 ## Features
 
-- **"Pour One Out" Splash** — iBeer-style accelerometer animation. Watch a beer fill up, then tilt your phone to pour one out. Liquid and foam tilt with your phone.
+- **"Pour One Out" Splash** — iBeer-style pour driven by a real (if tiny) fluid simulation. The beer stays level with the actual horizon, sloshes, foams and fizzes, and only leaves the glass once it is standing over the lip.
 - **Glass Styles** — Choose pint glass, frosty mug, bottle, or can (or let it randomize each time)
 - **Time a Cold One** — Stopwatch or manual entry to calibrate your personal Cold One unit
 - **Recipe Library** — 10 built-in grilling recipes with cook times shown in minutes and Cold Ones
@@ -28,6 +28,7 @@ Beer O'Clock is a cross-platform mobile app that translates cooking times into "
 - **TypeScript** throughout
 - **AsyncStorage** for local data persistence
 - **expo-sensors** for accelerometer (pour animation)
+- **React Native Skia** + **Reanimated** for the pour scene (GPU-drawn, runs on the UI thread; both are included in Expo Go)
 - **expo-linear-gradient** for skeuomorphic gradients
 - **Jest 29** + **jest-expo** + **React Native Testing Library** for testing
 
@@ -100,6 +101,13 @@ src/
     GlossyIcon.tsx            # iPod Touch-style icon container
     SectionHeader.tsx         # Styled section headers
     icons/RecipeIcons.tsx     # 10 custom recipe icons (no emoji)
+  pour/                       # The "Pour One Out" scene
+    containers.ts             # Shapes and pour behaviour of each vessel
+    simulation.ts             # Beer physics: level, slosh, waves, flow, foam, bubbles
+    render.ts                 # Skia drawing of glass, beer and stream
+    PourScene.tsx             # Ties sensor, simulation and canvas together
+    gravity.ts, useGravity.ts # Accelerometer to "which way is down" (iOS and Android signs differ)
+    index.web.tsx             # Loads Skia's WebAssembly before the scene on web
   data/
     recipes.ts                # 10 built-in grilling recipes
     __tests__/recipes.test.ts # Recipe data integrity tests
@@ -111,7 +119,7 @@ src/
 
 ## How It Works
 
-1. **Pour One Out** — The app opens with a glass filling up. Tilt your phone to pour it out (or skip).
+1. **Pour One Out** — The app opens with a glass filling up. Tilt your phone to pour it out (or skip). Without a motion sensor (simulator, web) drag sideways instead.
 2. **Calibrate** — Drink a beer and time it, or enter your time manually. This sets your Cold One unit.
 3. **Browse** — Check out grilling recipes. Each shows cook time in both minutes and Cold Ones.
 4. **Grill** — Tap "Start Grilling" on any recipe for a step-by-step guided timer.
@@ -146,7 +154,8 @@ App store assets should be dropped into:
 - [x] Add "Buy Me a Cold One" tip jar in Settings (IAP: $1.99 / $4.99 / $9.99)
 - [x] Configure EAS Build (`eas.json`, app icon, splash, metadata)
 - [x] Create privacy policy + store listing docs
-- [ ] Test pour animation changes on device (visual verification)
+- [x] Rebuild the pour as a physics simulation rendered with Skia
+- [ ] Test the new pour on device (feel, frame rate, both platforms)
 - [ ] Install `react-native-iap` and replace purchase stub (requires EAS build)
 - [ ] Create tip products in Google Play Console (`tip_cold_one`, `tip_six_pack`, `tip_case`)
 - [ ] Replace placeholder contact email in privacy policy
