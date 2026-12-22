@@ -161,7 +161,7 @@ Full design system rules are documented in `CLAUDE.md`.
 
 ## Art & Assets
 
-All drawn from the same mug; edit `assets/source/icon.svg` and export again to change it:
+A clock full of beer, on stitched leather. `assets/source/icon.py` draws all of these; change it there and run it again (about a minute; needs Python with numpy, scipy and pillow):
 
 - `assets/icon.png` — App icon (1024x1024)
 - `assets/android-icon-*.png` — Android adaptive icon layers (foreground, background, monochrome)
