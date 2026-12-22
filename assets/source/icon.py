@@ -121,14 +121,13 @@ def chrome():
     return np.array([.98, .99, 1.03]) * polished(n)[..., None] * 1.05 + (shine(n, 120) * .8)[..., None]
 
 
-def beer():
-    rng = np.random.default_rng(9)
-    level = -.14 + .012 * np.sin(X * 5) + .004 * np.sin(X * 17)
+def beer_body(rng, top=-.1, bubbles=230):
+    """Beer from edge to edge of the face, with bubbles from `top` down."""
     img = ramp([(-.6, '#FFCB45'), (-.1, '#F9A91C'), (.25, '#E07F0C'), (.6, '#9A4304')], Y)
     img = img * (1.12 - .4125 * (X / .6) ** 2)[..., None]
     img += color('#FFD877') * (np.exp(-((X / .3) ** 2 + ((Y - .25) / .3) ** 2)) * .35)[..., None]
-    for _ in range(230):  # bubbles
-        x, y = rng.uniform(-.56, .56), rng.uniform(-.1, .58)
+    for _ in range(bubbles):
+        x, y = rng.uniform(-.56, .56), rng.uniform(top, .58)
         if np.hypot(x, y) >= .57: continue
         r = rng.uniform(.0035, .012) * (1.5 if rng.random() < .1 else 1)
         w = window(x, y, r)
@@ -139,17 +138,27 @@ def beer():
         glint = np.exp(-((dx + .32) ** 2 + (dy + .42) ** 2) / .035)
         img[w] *= (1 - .22 * m * smooth(.4, 1, q) * (dy < 0))[..., None]
         img[w] += (m * (rim * .55 + glint * 1.1))[..., None] * np.array([1, .9, .62])
+    return img
 
+
+def foam(rng, top, bottom, count=15000):
+    """A head of foam between two heights, with beer glowing through its underside."""
     froth = np.zeros((S, S))
-    for _ in range(15000):
-        x, y = rng.uniform(-.63, .63), rng.uniform(-.63, -.12)
-        r = rng.uniform(.0035, .0095) * (1.35 if y > -.19 else 1)
+    for _ in range(count):
+        x, y = rng.uniform(-.63, .63), rng.uniform(top, bottom)
+        r = rng.uniform(.0035, .0095) * (1.35 if y > bottom - .07 else 1)
         w = window(x, y, r)
         froth[w] = np.maximum(froth[w], np.sqrt(np.clip(r * r - (X[w] - x) ** 2 - (Y[w] - y) ** 2, 0, None)))
     n = normals(blur(froth, 1.2) * .62)
-    foam = color('#FFF6E0') * (.66 + .46 * matte(n))[..., None] * (.86 + .14 * smooth(0, .008, froth))[..., None]
-    foam = mix(foam, foam * color('#F0B95A') * 1.5, smooth(-.24, -.12, Y) * .75)  # beer glowing through it
-    img = mix(img, foam, inside(Y - level, 3))
+    img = color('#FFF6E0') * (.66 + .46 * matte(n))[..., None] * (.86 + .14 * smooth(0, .008, froth))[..., None]
+    return mix(img, img * color('#F0B95A') * 1.5, smooth(bottom - .12, bottom, Y) * .75)
+
+
+def beer():
+    rng = np.random.default_rng(9)
+    level = -.14 + .012 * np.sin(X * 5) + .004 * np.sin(X * 17)
+    img = beer_body(rng)
+    img = mix(img, foam(rng, -.63, -.12), inside(Y - level, 3))
     return img * (1 - .4 * np.exp(-np.clip(Y - level, 0, 1) / .02) * (Y > level))[..., None]
 
 
@@ -185,6 +194,18 @@ def draw_hands(img, k=.62):
     return mix(img, color('#E9C46A') * (polished(n) * 1.1 + .08)[..., None], m)
 
 
+def rim_shade():
+    """The bezel's shadow, falling on the face."""
+    wall = 1 - inside(R - FACE, 2)
+    return np.clip(down(blur(wall, 34), 46) * .75 + down(blur(wall, 8), 8) * .35, 0, .9)
+
+
+def crystal(top, bottom):
+    """Light catching the domed glass."""
+    shape = np.clip(inside(R - .585, 2) * inside(.70 - np.hypot(X * .92, Y - .40), 2), 0, 1)
+    return shape * np.interp(Y, [-.6, -.15], [top, bottom])
+
+
 def clock():
     """The clock by itself, its outline, and how much light its shadow lets through."""
     face = beer()
@@ -192,12 +213,9 @@ def clock():
         m = inside(tick(i))
         face = mix(face + (down(m, 3) * .18 * (1 - m))[..., None], color('#2A1307'), m)
     face = draw_hands(face)
-    glass = inside(R - FACE, 2)
-    rim = down(blur(1 - glass, 34), 46) * .75 + down(blur(1 - glass, 8), 8) * .35
-    img = mix(chrome(), face, glass) * (1 - np.clip(rim, 0, .9) * glass)[..., None]
-    crescent = np.clip(inside(R - .585, 2) * inside(.70 - np.hypot(X * .92, Y - .40), 2), 0, 1)
-    crescent *= np.interp(Y, [-.6, -.15], [.34, .03])
-    img = 1 - (1 - img) * (1 - crescent[..., None])
+    glass, shade, glare = inside(R - FACE, 2), rim_shade(), crystal(.34, .03)
+    img = mix(chrome(), face, glass) * (1 - shade * glass)[..., None]
+    img = 1 - (1 - img) * (1 - glare[..., None])
     outline, light = inside(R - BEZEL, 2), np.ones((S, S))
     for soft, drop, dark in ((60, 60, .6), (18, 20, .6), (6, 5, .5)): light *= 1 - dark * down(blur(outline, soft), drop)
     return img, outline, light

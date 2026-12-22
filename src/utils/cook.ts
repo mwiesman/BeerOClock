@@ -43,6 +43,13 @@ export function secondsLeft(cook: Cook, now: number): number {
   return cook.state === 'paused' ? cook.remaining : 0;
 }
 
+/** How much of this step's time is left, 1 to 0. A step that hasn't started is full. */
+export function shareLeft(cook: Cook, recipe: Recipe, now: number): number {
+  if (cook.state === 'ready') return 1;
+  const seconds = stepSeconds(cook, recipe);
+  return seconds ? secondsLeft(cook, now) / seconds : 0;
+}
+
 /** Seconds on the clock so far, across every step. */
 export function secondsCooked(cook: Cook, recipe: Recipe, now: number): number {
   const timing = cook.state === 'cooking' || cook.state === 'paused';

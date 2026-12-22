@@ -83,6 +83,7 @@ app/                               ← all screens (Expo Router)
 ## Cook Timer (`app/cook-timer.tsx`)
 - Logic lives in `src/utils/cook.ts` with no UI. Keep times as clock times, never counters: the phone sleeps mid-cook.
 - `src/utils/cookAlerts.ts` schedules local notifications. iOS drops anything past 64 pending.
+- `src/components/BeerTimer.tsx` is the draining clock. Its layers come from `assets/source/timer.py`; change the art there, not by hand.
 - Wording is about time passing, never about having another drink (App Store guideline 1.4.3).
 
 ## Development

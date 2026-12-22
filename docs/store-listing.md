@@ -34,7 +34,7 @@ Food & Drink
 ## Content Rating
 Answer the questionnaires honestly; alcohol references run through the whole app.
 
-- **Apple:** answer "Frequent" for Alcohol, Tobacco, or Drug Use or References. Expect 16+.
+- **Apple:** answer "Frequent" for Alcohol, Tobacco, or Drug Use or References. Apple's table puts that at 18+ ("Infrequent" would be 13+, but the whole app is about beer).
 - **Google Play:** declare alcohol references in the content rating questionnaire. Set the target audience to 18 and over.
 
 ## Review Notes

@@ -43,3 +43,6 @@ yarn-error.*
 # secrets
 google-services.json
 *.keystore
+
+# Python (icon scripts)
+__pycache__/

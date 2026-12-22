@@ -86,6 +86,8 @@ export const gradients = {
   cardDark: [colors.brownMedium, colors.brown],
   header: ['#5C2D0E', colors.brown],
   screen: [colors.cream, colors.creamDark],
+  chrome: ['#F4F5F7', '#A3A8AF', '#DADDE1', '#80858C'],
+  display: ['#241710', '#0C0704'],
 };
 
 // Emboss highlight border for raised elements

@@ -17,7 +17,7 @@ Beer O'Clock is a cross-platform mobile app that translates cooking times into "
 - **Pour Styles** — Seven ways to draw the same beer: Classic, Back Bar (unlocks after your first pour) and five secret ones to discover. Settings gives hints
 - **Time a Cold One** — Stopwatch or manual entry to calibrate your personal Cold One unit
 - **Recipe Library** — 10 built-in grilling recipes with cook times shown in minutes and Cold Ones
-- **Step-by-Step Cook Timer** — Guided cooking with timers for each step
+- **Step-by-Step Cook Timer** — Guided cooking, with a clock full of beer that drains as each step runs down
 - **Notifications** — The phone tells you when a step is done, even locked, and a cook in progress survives the app being shut down
 - **Cold One Reminders** — A nudge every time a Cold One goes by while cooking (carries across recipe steps, so the count never resets mid-cook)
 - **Skeuomorphic Design** — iPod Touch era aesthetic with glossy gradient buttons, embossed cards, warm textures, and custom recipe icons (no emoji in UI)
@@ -103,6 +103,7 @@ src/
     ScreenBackground.tsx      # Textured cream background wrapper
     GlossyIcon.tsx            # iPod Touch-style icon container
     SectionHeader.tsx         # Styled section headers
+    BeerTimer.tsx             # The draining beer clock (art from assets/source/timer.py)
     icons/RecipeIcons.tsx     # 10 custom recipe icons (no emoji)
   pour/                       # The "Pour One Out" scene
     containers.ts             # Shapes and pour behaviour of each vessel
@@ -198,6 +199,8 @@ A clock full of beer, on stitched leather. `assets/source/icon.py` draws all of 
 
 ### v1.2+ — Growth & Monetization
 - [ ] Expand to 20-25 built-in recipes with category filtering
+- [ ] "Bar Top" look for the whole app: wood, leather and paper, as an unlockable alternative to the current one ([mock-ups](docs/ideas/bar-top-look/README.md))
+- [ ] Wood-branded badges: one for each pour style in Settings, then the recipes
 - [ ] "Beer O'Clock Pro" cosmetic IAP: custom container skins, themes, pour sounds
 - [ ] Dark mode (system preference + manual toggle)
 - [ ] Ads (AdMob or direct brewery sponsorship, only if 10k+ MAU)

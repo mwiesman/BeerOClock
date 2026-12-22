@@ -8,6 +8,7 @@ import { enableCookAlerts, setCookAlerts } from '../utils/cookAlerts';
 let mockParams: Record<string, string> = {};
 const mockRouter = { back: jest.fn(), dismissAll: jest.fn() };
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, useRouter: () => mockRouter }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }) }));
 jest.mock('../utils/cookAlerts', () => ({
   enableCookAlerts: jest.fn(), setCookAlerts: jest.fn(), dismissCookAlerts: jest.fn(),
 }));

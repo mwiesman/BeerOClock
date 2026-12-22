@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { recipes } from '../../data/recipes';
 import {
   checkTimer, clearCook, Cook, cookAlerts, coldOnesPassed, formatCountdown, loadCook, MAX_COLD_ONE_ALERTS, newCook,
-  nextStep, pauseStep, resumeStep, saveCook, secondsCooked, secondsLeft, startStep, STEP_ALERT,
+  nextStep, pauseStep, resumeStep, saveCook, secondsCooked, secondsLeft, shareLeft, startStep, STEP_ALERT,
 } from '../cook';
 
 const T0 = 1_800_000_000_000;
@@ -25,6 +25,14 @@ describe('cook timer', () => {
     const done = checkTimer(cook, strip, T0 + 60 * MIN);
     expect(done.state).toBe('step-done');
     expect(secondsCooked(done, strip, T0 + 60 * MIN)).toBe(240);
+  });
+
+  it('drains the beer in step with the clock', () => {
+    expect(shareLeft(at(1), strip, T0)).toBe(1);
+    const cook = startStep(at(1), strip, T0);
+    expect(shareLeft(cook, strip, T0 + MIN)).toBeCloseTo(0.75);
+    expect(shareLeft(pauseStep(cook, T0 + MIN), strip, T0 + 50 * MIN)).toBeCloseTo(0.75);
+    expect(shareLeft(checkTimer(cook, strip, T0 + 4 * MIN), strip, T0 + 4 * MIN)).toBe(0);
   });
 
   it('does not lose or gain time across a pause', () => {

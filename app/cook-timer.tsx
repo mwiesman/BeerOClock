@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, Alert, AppState, BackHandler, Vibration } from 'react-native';
+import {
+  View, Text, StyleSheet, Alert, AppState, BackHandler, ScrollView, useWindowDimensions, Vibration,
+} from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing, fontSize, shadows } from '../src/theme';
 import {
   getColdOneTime,
@@ -10,7 +13,7 @@ import {
 } from '../src/utils/storage';
 import {
   checkTimer, clearCook, coldOneMessage, coldOnesPassed, Cook, cookAlerts, formatCountdown, loadCook, newCook, nextStep,
-  pauseStep, resumeStep, saveCook, secondsLeft, startStep,
+  pauseStep, resumeStep, saveCook, secondsLeft, shareLeft, startStep,
 } from '../src/utils/cook';
 import { dismissCookAlerts, enableCookAlerts, setCookAlerts } from '../src/utils/cookAlerts';
 import { recordCook } from '../src/utils/pourStyles';
@@ -20,6 +23,7 @@ import { recipeIconMap, BeerIcon, FireIcon } from '../src/components/icons/Recip
 import ScreenBackground from '../src/components/ScreenBackground';
 import Button from '../src/components/Button';
 import Card from '../src/components/Card';
+import BeerTimer from '../src/components/BeerTimer';
 import StayAwake from '../src/components/StayAwake';
 
 /** Longer steps than this let the screen sleep, and rely on the notification. */
@@ -74,7 +78,11 @@ function CookTimer({ recipe, initial }: { recipe: Recipe; initial: Cook }) {
   const cookState = cook.state;
   const currentStep = recipe.steps[cook.stepIndex];
   const hasTimer = currentStep.timeMinutes !== undefined;
-  const remaining = secondsLeft(cook, now);
+  const remaining = cookState === 'ready' ? (currentStep.timeMinutes ?? 0) * 60 : secondsLeft(cook, now);
+  const { height, width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // Everything fits without scrolling, down to the smallest phones.
+  const dialSize = Math.round(Math.max(150, Math.min(290, width - 90, (height - 420) * 0.62)));
 
   useEffect(() => {
     getColdOneTime().then(setColdOneTime).catch(() => {});
@@ -219,9 +227,11 @@ function CookTimer({ recipe, initial }: { recipe: Recipe; initial: Cook }) {
   return (
     <ScreenBackground>
       {timing && (shortStep || alertsOn === false) && <StayAwake />}
-      <View style={styles.container}>
-        {/* Quit button */}
-        <View style={styles.quitWrap}>
+      <ScrollView contentContainerStyle={[styles.cooking, { paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.sm) }]} showsVerticalScrollIndicator={false}>
+        <View style={styles.topRow}>
+          <Text style={styles.progressText}>
+            Step {cook.stepIndex + 1} of {recipe.steps.length}
+          </Text>
           <Button
             title="Quit"
             variant="secondary"
@@ -231,22 +241,14 @@ function CookTimer({ recipe, initial }: { recipe: Recipe; initial: Cook }) {
           />
         </View>
 
-        <Text style={styles.progressText}>
-          Step {cook.stepIndex + 1} of {recipe.steps.length}
-        </Text>
-
-        <Card style={styles.stepCard}>
+        <Card style={hasTimer ? styles.stepCard : { ...styles.stepCard, ...styles.stepCardAlone }}>
           <View style={styles.stepInner}>
-            <IconComponent size={48} />
+            <IconComponent size={52} />
             <Text style={styles.stepInstruction}>{currentStep.instruction}</Text>
           </View>
         </Card>
 
-        {hasTimer && cookState !== 'ready' && (
-          <Card variant="inset" style={styles.timerCard}>
-            <Text style={styles.timerDisplay}>{formatCountdown(remaining)}</Text>
-          </Card>
-        )}
+        {hasTimer && <BeerTimer left={shareLeft(cook, recipe, now)} size={dialSize} time={formatCountdown(remaining)} />}
 
         {displayColdOne && coldOneTime && cookState === 'cooking' && remindersEnabled && (
           <View style={styles.coldOneRow}>
@@ -265,7 +267,7 @@ function CookTimer({ recipe, initial }: { recipe: Recipe; initial: Cook }) {
           </Text>
         )}
 
-        <View style={styles.buttonContainer}>
+        <View style={[styles.buttonContainer, styles.actions]}>
           {cookState === 'ready' && (
             <Button
               title={hasTimer ? `Start (${currentStep.timeMinutes} min)` : 'Done with this step'}
@@ -289,7 +291,7 @@ function CookTimer({ recipe, initial }: { recipe: Recipe; initial: Cook }) {
             />
           )}
         </View>
-      </View>
+      </ScrollView>
     </ScreenBackground>
   );
 }
@@ -301,10 +303,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.lg,
   },
-  quitWrap: {
-    position: 'absolute',
-    top: spacing.md,
-    right: spacing.md,
+  cooking: {
+    flexGrow: 1,
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+  },
+  topRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   quitButton: {
     ...shadows.sm,
@@ -316,39 +325,32 @@ const styles = StyleSheet.create({
     fontSize: fontSize.md,
     color: colors.brownMedium,
     fontWeight: '600',
-    marginBottom: spacing.md,
   },
   stepCard: {
     width: '100%',
-    marginBottom: spacing.xl,
+  },
+  stepCardAlone: {
+    marginVertical: 'auto',
+  },
+  // Keeps the buttons at the bottom, so nothing above them moves between states.
+  actions: {
+    marginTop: 'auto',
   },
   stepInner: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.md,
   },
   stepInstruction: {
+    flex: 1,
     fontSize: fontSize.lg,
     color: colors.brown,
-    textAlign: 'center',
-    lineHeight: 28,
-    marginTop: spacing.md,
-  },
-  timerCard: {
-    width: '100%',
-    marginBottom: spacing.md,
-    alignItems: 'center',
-  },
-  timerDisplay: {
-    fontSize: 64,
-    fontWeight: 'bold',
-    color: colors.brown,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
+    lineHeight: 26,
   },
   coldOneRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginBottom: spacing.xl,
   },
   coldOneTracker: {
     fontSize: fontSize.lg,
@@ -359,7 +361,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.grayDark,
     textAlign: 'center',
-    marginBottom: spacing.lg,
   },
   buttonContainer: {
     width: '100%',

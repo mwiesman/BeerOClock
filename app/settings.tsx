@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, Switch, Pressable, Alert, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Switch, Pressable, Alert, Linking, ScrollView } from 'react-native';
+import { PRIVACY_POLICY_URL } from '../src/data/links';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { colors, spacing, fontSize, shadows } from '../src/theme';
 import {
@@ -203,6 +204,13 @@ export default function SettingsScreen() {
               A Cold One is a unit of time, not a target. Please drink responsibly.
             </Text>
           </View>
+          <Button
+            title="Privacy Policy"
+            variant="secondary"
+            onPress={() => { Linking.openURL(PRIVACY_POLICY_URL).catch(() => {}); }}
+            style={styles.pourButton}
+            textStyle={styles.rowButtonText}
+          />
         </Card>
 
         {/* Hidden until purchases really work: stores reject "coming soon" features. */}
