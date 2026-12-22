@@ -130,11 +130,11 @@ const styles = StyleSheet.create({
   },
   realTime: {
     fontSize: fontSize.sm,
-    color: colors.gray,
+    color: colors.grayDark,
   },
   coldOneTime: {
     fontSize: fontSize.sm,
-    color: colors.amber,
+    color: colors.amberDeep,
     fontWeight: '600',
   },
   chevronWrap: {
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   },
   chevron: {
     fontSize: 28,
-    color: colors.amberDark,
+    color: colors.amberDeep,
     fontWeight: '300',
   },
 });

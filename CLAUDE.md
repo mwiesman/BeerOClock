@@ -24,6 +24,7 @@ Inspired by iPod Touch era iOS — textured, tactile, warm depth. Every surface 
 - **amber** `#F59E0B` — primary brand, button base
 - **amberLight** `#FCD34D` — highlights, gradient tops
 - **amberDark** `#D97706` — gradient bottoms, pressed states
+- **amberDeep** `#B45309` — amber text on light surfaces (the lighter ambers and `gray` are too pale to read)
 - **brown** `#451A03` — headers, dark text, containers
 - **brownMedium** `#78350F` — secondary dark surfaces
 - **cream** `#FFFBEB` — background base (with texture overlay)
@@ -78,6 +79,11 @@ app/                               ← all screens (Expo Router)
 - The pour scene is exempt from the color-token and skeuomorphic rules. Never flash faster than 3 times a second.
 - All of these files run as **worklets** on the UI thread. Declare helpers above their callers, and only call other worklets. Mistakes crash on device but not on web; `worklets.test.ts` catches them.
 - iOS and Android accelerometers have opposite signs. Always go through `gravityFromAccelerometer`.
+
+## Cook Timer (`app/cook-timer.tsx`)
+- Logic lives in `src/utils/cook.ts` with no UI. Keep times as clock times, never counters: the phone sleeps mid-cook.
+- `src/utils/cookAlerts.ts` schedules local notifications. iOS drops anything past 64 pending.
+- Wording is about time passing, never about having another drink (App Store guideline 1.4.3).
 
 ## Development
 - **Run**: `pnpm start` (uses tunnel mode)

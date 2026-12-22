@@ -18,7 +18,8 @@ Beer O'Clock is a cross-platform mobile app that translates cooking times into "
 - **Time a Cold One** — Stopwatch or manual entry to calibrate your personal Cold One unit
 - **Recipe Library** — 10 built-in grilling recipes with cook times shown in minutes and Cold Ones
 - **Step-by-Step Cook Timer** — Guided cooking with timers for each step
-- **Cold One Reminders** — Get alerted every time a Cold One passes while cooking (carries across recipe steps, so the count never resets mid-cook)
+- **Notifications** — The phone tells you when a step is done, even locked, and a cook in progress survives the app being shut down
+- **Cold One Reminders** — A nudge every time a Cold One goes by while cooking (carries across recipe steps, so the count never resets mid-cook)
 - **Skeuomorphic Design** — iPod Touch era aesthetic with glossy gradient buttons, embossed cards, warm textures, and custom recipe icons (no emoji in UI)
 - **Settings** — Glass and pour style pickers, reminders toggle, Pour One Out shortcut, recalibrate
 
@@ -30,6 +31,7 @@ Beer O'Clock is a cross-platform mobile app that translates cooking times into "
 - **AsyncStorage** for local data persistence
 - **expo-sensors** for accelerometer (pour animation)
 - **React Native Skia** + **Reanimated** for the pour scene (GPU-drawn, runs on the UI thread; both are included in Expo Go)
+- **expo-notifications** for cook timer alerts (scheduled on the phone, no server) and **expo-keep-awake** for short steps
 - **expo-linear-gradient** for skeuomorphic gradients
 - **Jest 29** + **jest-expo** + **React Native Testing Library** for testing
 
@@ -117,7 +119,8 @@ src/
     __tests__/recipes.test.ts # Recipe data integrity tests
   utils/
     storage.ts                # AsyncStorage helpers, formatting, Cold One math
-    __tests__/storage.test.ts # Storage utility tests (27 tests)
+    cook.ts                   # Cook timer logic, alert schedule and saved cook (no UI)
+    cookAlerts.ts             # Hands those alerts to the phone
     pourStyles.ts             # Unlock rules, pour count and chosen style
   theme.ts                    # Colors, shadows, gradients, spacing, typography
 ```
@@ -128,7 +131,7 @@ src/
 2. **Calibrate** — Drink a beer and time it, or enter your time manually. This sets your Cold One unit.
 3. **Browse** — Check out grilling recipes. Each shows cook time in both minutes and Cold Ones.
 4. **Grill** — Tap "Start Grilling" on any recipe for a step-by-step guided timer.
-5. **Drink** — Cold One reminders carry across steps. If step 1 is 4 min and your Cold One is 5 min, you'll get reminded 1 min into step 2.
+5. **Keep time** — Cold One reminders carry across steps. If step 1 is 4 min and your Cold One is 5 min, you'll get reminded 1 min into step 2. Lock the phone if you like: it notifies you when each step is done.
 
 ## Pour Style Unlocks (spoilers)
 
@@ -158,9 +161,11 @@ Full design system rules are documented in `CLAUDE.md`.
 
 ## Art & Assets
 
-App store assets should be dropped into:
+All drawn from the same mug; edit `assets/source/icon.svg` and export again to change it:
 
 - `assets/icon.png` — App icon (1024x1024)
+- `assets/android-icon-*.png` — Android adaptive icon layers (foreground, background, monochrome)
+- `assets/notification-icon.png` — Android status bar icon (white on transparent)
 - `assets/splash-icon.png` — Splash screen graphic
 - `assets/favicon.png` — Web favicon
 
@@ -176,10 +181,12 @@ App store assets should be dropped into:
 - [x] Rebuild the pour as a physics simulation rendered with Skia
 - [x] Unlockable pour styles
 - [ ] Test the new pour on device (feel, frame rate, both platforms)
-- [ ] Install `react-native-iap` and replace purchase stub (requires EAS build)
+- [x] Cook timer notifications, resume after the app is shut down, no accidental exits
+- [x] Real app icon, splash and notification artwork
+- [ ] Test notifications on device (locked phone, long step, app swiped away)
+- [ ] Install `react-native-iap` and replace purchase stub (requires EAS build). The tip jar stays hidden until `isIAPAvailable()` returns true
 - [ ] Create tip products in Google Play Console (`tip_cold_one`, `tip_six_pack`, `tip_case`)
 - [ ] Replace placeholder contact email in privacy policy
-- [ ] Wire up `android-icon-foreground.png` in `app.json`
 - [ ] Capture screenshots for store listings
 - [ ] Set up Google Play Console ($25) and submit build
 - [ ] Verify/renew Apple Developer account, submit to App Store
@@ -188,7 +195,6 @@ App store assets should be dropped into:
 - [ ] Custom recipe creation (add/edit/delete user recipes)
 - [ ] Sound effects (`expo-av`: pour, crack open, timer ding)
 - [ ] Haptic feedback (`expo-haptics`: button presses, timer alerts)
-- [ ] Push notifications for background cook timers (`expo-notifications`)
 
 ### v1.2+ — Growth & Monetization
 - [ ] Expand to 20-25 built-in recipes with category filtering
@@ -205,7 +211,7 @@ App store assets should be dropped into:
 
 ### Tests (Ongoing)
 - [ ] Component tests with React Native Testing Library
-- [ ] Cook timer logic tests
+- [x] Cook timer logic tests
 - [ ] Navigation integration tests
 
 ## Development Notes

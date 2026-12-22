@@ -17,7 +17,7 @@ export default function RecipeDetailScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      getColdOneTime().then(setColdOneTime);
+      getColdOneTime().then(setColdOneTime).catch(() => {});
     }, [])
   );
 
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   },
   timeLabel: {
     fontSize: fontSize.sm,
-    color: colors.gray,
+    color: colors.grayDark,
     marginBottom: spacing.xs,
   },
   timeValue: {
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
   timeValueCold: {
     fontSize: fontSize.lg,
     fontWeight: 'bold',
-    color: colors.amber,
+    color: colors.amberDeep,
   },
   stepCard: {
     marginBottom: spacing.sm,
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   },
   stepTime: {
     fontSize: fontSize.sm,
-    color: colors.amber,
+    color: colors.amberDeep,
     fontWeight: '600',
     marginTop: spacing.xs,
   },

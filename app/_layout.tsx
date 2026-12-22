@@ -50,6 +50,9 @@ export default function RootLayout() {
         name="cook-timer"
         options={{
           title: 'Grill Time',
+          // Leaving mid-cook goes through Quit, which asks first.
+          headerBackVisible: false,
+          headerLeft: () => null,
           gestureEnabled: false,
         }}
       />

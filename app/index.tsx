@@ -10,6 +10,7 @@ import { fontSize, spacing } from '../src/theme';
 import {
   choosePourStyle, getPourProgress, getPourStyle, KNOCKS_FOR_CARTOON, recordFlip, recordKnocks, recordPour,
 } from '../src/utils/pourStyles';
+import { loadCook } from '../src/utils/cook';
 import { getGlassStyle } from '../src/utils/storage';
 
 interface Setup { container: ContainerType; style: PourStyle; poured: number }
@@ -53,8 +54,13 @@ export default function PourScreen() {
   const [status, setStatus] = useState<PourStatus>({ phase: 'filling', stalled: false, dragToTip: false });
 
   useEffect(() => {
-    loadSetup().then(setSetup);
-  }, []);
+    // Something is still on the grill: skip the show and go straight back to it.
+    loadCook().catch(() => null).then((cook) => {
+      if (!cook) { loadSetup().then(setSetup); return; }
+      router.replace('/home');
+      router.push({ pathname: '/cook-timer', params: { recipeId: cook.recipeId, resume: '1' } });
+    });
+  }, [router]);
 
   const announce = useCallback((earned: PourStyle[]) => {
     if (earned.length) setUnlocked((prev) => [...prev, ...earned]);

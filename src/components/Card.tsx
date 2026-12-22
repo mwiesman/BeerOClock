@@ -1,6 +1,6 @@
 import { View, StyleSheet, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, spacing, shadows, emboss, gradients } from '../theme';
+import { spacing, shadows, emboss, gradients } from '../theme';
 
 interface CardProps {
   children: React.ReactNode;

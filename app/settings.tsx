@@ -87,10 +87,6 @@ export default function SettingsScreen() {
   };
 
   const handleTip = async (productId: TipProductId) => {
-    if (!isIAPAvailable()) {
-      Alert.alert('Coming Soon', 'Tip jar coming soon! Thanks for the thought.');
-      return;
-    }
     const result = await purchaseTip(productId);
     Alert.alert(result.success ? 'Cheers!' : 'Oops', result.message);
   };
@@ -124,7 +120,7 @@ export default function SettingsScreen() {
             <View style={styles.rowInfo}>
               <Text style={styles.rowLabel}>Cold One Reminders</Text>
               <Text style={styles.rowHint}>
-                Get notified when it's time to crack another Cold One while cooking
+                A nudge each time another Cold One goes by on the clock while you cook
               </Text>
             </View>
             <Switch
@@ -203,12 +199,15 @@ export default function SettingsScreen() {
           <View>
             <Text style={styles.rowLabel}>Beer O'Clock v1.0.0</Text>
             <Text style={styles.rowHint}>Cooking time, measured in Cold Ones</Text>
+            <Text style={styles.rowHint}>
+              A Cold One is a unit of time, not a target. Please drink responsibly.
+            </Text>
           </View>
         </Card>
 
-        <SectionHeader title="Support" />
-
-        <Card style={styles.row}>
+        {/* Hidden until purchases really work: stores reject "coming soon" features. */}
+        {isIAPAvailable() && <SectionHeader title="Support" />}
+        {isIAPAvailable() && <Card style={styles.row}>
           <Text style={styles.supportText}>
             Enjoying Beer O'Clock? Buy me a Cold One!
           </Text>
@@ -230,7 +229,7 @@ export default function SettingsScreen() {
               );
             })}
           </View>
-        </Card>
+        </Card>}
 
         <Card variant="dark" style={styles.dedicationCard}>
           <View style={styles.dedicationInner}>
@@ -272,7 +271,7 @@ const styles = StyleSheet.create({
   },
   rowValue: {
     fontSize: fontSize.sm,
-    color: colors.amber,
+    color: colors.amberDeep,
     fontWeight: '600',
     marginTop: spacing.xs,
   },
@@ -330,11 +329,11 @@ const styles = StyleSheet.create({
   },
   glassOptionDesc: {
     fontSize: 11,
-    color: colors.gray,
+    color: colors.grayDark,
     marginTop: 2,
   },
   glassOptionDescSelected: {
-    color: colors.amberDark,
+    color: colors.amberDeep,
   },
   glassOptionDescLocked: {
     color: colors.grayDark,

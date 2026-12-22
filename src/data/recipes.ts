@@ -10,7 +10,6 @@ export interface Recipe {
   category: 'beef' | 'pork' | 'chicken' | 'fish' | 'veggies' | 'other';
   steps: RecipeStep[];
   totalTimeMinutes: number;
-  imageEmoji: string; // legacy, kept for fallback
   icon: string; // key into recipeIconMap
 }
 
@@ -20,7 +19,6 @@ export const recipes: Recipe[] = [
     name: 'Classic Burger',
     description: 'Quarter-pound beef patty grilled to perfection.',
     category: 'beef',
-    imageEmoji: '🍔',
     icon: 'burger',
     totalTimeMinutes: 9,
     steps: [
@@ -35,7 +33,6 @@ export const recipes: Recipe[] = [
     name: 'Smash Burger',
     description: 'Thin, crispy-edged smash burgers with maximum crust.',
     category: 'beef',
-    imageEmoji: '🫓',
     icon: 'burger',
     totalTimeMinutes: 5,
     steps: [
@@ -50,7 +47,6 @@ export const recipes: Recipe[] = [
     name: 'NY Strip Steak',
     description: 'Medium-rare NY strip with a perfect sear.',
     category: 'beef',
-    imageEmoji: '🥩',
     icon: 'steak',
     totalTimeMinutes: 13,
     steps: [
@@ -65,7 +61,6 @@ export const recipes: Recipe[] = [
     name: 'BBQ Chicken Breast',
     description: 'Juicy chicken breast with tangy BBQ glaze.',
     category: 'chicken',
-    imageEmoji: '🍗',
     icon: 'chicken',
     totalTimeMinutes: 21,
     steps: [
@@ -81,7 +76,6 @@ export const recipes: Recipe[] = [
     name: 'Grilled Salmon',
     description: 'Cedar-plank style grilled salmon fillet.',
     category: 'fish',
-    imageEmoji: '🐟',
     icon: 'fish',
     totalTimeMinutes: 12,
     steps: [
@@ -95,7 +89,6 @@ export const recipes: Recipe[] = [
     name: 'Hot Dogs',
     description: 'Classic grilled franks with char marks.',
     category: 'other',
-    imageEmoji: '🌭',
     icon: 'hotdog',
     totalTimeMinutes: 8,
     steps: [
@@ -109,7 +102,6 @@ export const recipes: Recipe[] = [
     name: 'Baby Back Ribs',
     description: 'Low and slow smoked ribs. This is a commitment.',
     category: 'pork',
-    imageEmoji: '🍖',
     icon: 'ribs',
     totalTimeMinutes: 180,
     steps: [
@@ -124,7 +116,6 @@ export const recipes: Recipe[] = [
     name: 'Grilled Corn on the Cob',
     description: 'Sweet charred corn with butter.',
     category: 'veggies',
-    imageEmoji: '🌽',
     icon: 'corn',
     totalTimeMinutes: 15,
     steps: [
@@ -138,7 +129,6 @@ export const recipes: Recipe[] = [
     name: 'Grilled Asparagus',
     description: 'Quick and simple grilled asparagus spears.',
     category: 'veggies',
-    imageEmoji: '🥬',
     icon: 'veggie',
     totalTimeMinutes: 7,
     steps: [
@@ -152,7 +142,6 @@ export const recipes: Recipe[] = [
     name: 'Whole Brisket',
     description: "The king of BBQ. That's a LOT of Cold Ones.",
     category: 'beef',
-    imageEmoji: '🔥',
     icon: 'fire',
     totalTimeMinutes: 360,
     steps: [

@@ -4,10 +4,9 @@ export const colors = {
   amber: '#F59E0B',
   amberLight: '#FCD34D',
   amberDark: '#D97706',
-  amberDeep: '#B45309',
+  amberDeep: '#B45309', // amber text on light surfaces
   brown: '#451A03',
   brownMedium: '#78350F',
-  brownLight: '#92400E',
   cream: '#FFFBEB',
   creamDark: '#FEF3C7',
   foam: '#FAF0D7',

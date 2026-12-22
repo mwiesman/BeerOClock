@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   },
   coldOneHint: {
     fontSize: fontSize.sm,
-    color: colors.gray,
+    color: colors.grayDark,
     textAlign: 'center',
   },
   recalibrateBtn: {

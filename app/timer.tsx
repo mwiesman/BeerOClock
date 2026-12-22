@@ -14,6 +14,7 @@ import { saveColdOneTime, formatTimerDisplay } from '../src/utils/storage';
 import ScreenBackground from '../src/components/ScreenBackground';
 import Button from '../src/components/Button';
 import Card from '../src/components/Card';
+import StayAwake from '../src/components/StayAwake';
 import { BeerIcon } from '../src/components/icons/RecipeIcons';
 
 type TimerState = 'idle' | 'running' | 'stopped';
@@ -134,6 +135,7 @@ export default function TimerScreen() {
 
   return (
     <ScreenBackground>
+      {timerState === 'running' && <StayAwake />}
       <View style={styles.container}>
         <BeerIcon size={64} />
         <Text style={styles.heading}>

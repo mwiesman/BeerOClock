@@ -1,175 +1,186 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, Alert, Vibration } from 'react-native';
+import { View, Text, StyleSheet, Alert, AppState, BackHandler, Vibration } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, spacing, fontSize, shadows } from '../src/theme';
 import {
   getColdOneTime,
-  formatTimerDisplay,
   formatColdOnes,
   toColdOnes,
   getRemindersEnabled,
 } from '../src/utils/storage';
+import {
+  checkTimer, clearCook, coldOneMessage, coldOnesPassed, Cook, cookAlerts, formatCountdown, loadCook, newCook, nextStep,
+  pauseStep, resumeStep, saveCook, secondsLeft, startStep,
+} from '../src/utils/cook';
+import { dismissCookAlerts, enableCookAlerts, setCookAlerts } from '../src/utils/cookAlerts';
 import { recordCook } from '../src/utils/pourStyles';
 import { PourStyle, pourStyleInfo } from '../src/data/pourStyles';
-import { recipes, RecipeStep } from '../src/data/recipes';
+import { Recipe, recipes } from '../src/data/recipes';
 import { recipeIconMap, BeerIcon, FireIcon } from '../src/components/icons/RecipeIcons';
 import ScreenBackground from '../src/components/ScreenBackground';
 import Button from '../src/components/Button';
 import Card from '../src/components/Card';
+import StayAwake from '../src/components/StayAwake';
 
-type CookState = 'ready' | 'cooking' | 'paused' | 'step-done' | 'finished';
+/** Longer steps than this let the screen sleep, and rely on the notification. */
+const STAY_AWAKE_MINUTES = 30;
+/** A timer that ran out longer ago than this did so while you were away. */
+const JUST_NOW_MS = 2000;
 
 export default function CookTimerScreen() {
-  const { recipeId } = useLocalSearchParams<{ recipeId: string }>();
-  const router = useRouter();
+  const { recipeId, resume } = useLocalSearchParams<{ recipeId: string; resume?: string }>();
   const recipe = recipes.find((r) => r.id === recipeId);
+  const [saved, setSaved] = useState<Cook | null>(null);
 
+  useEffect(() => {
+    // Only pick up where we left off when asked to; "Start Grilling" starts over.
+    const fresh = newCook(recipeId);
+    if (!resume) { setSaved(fresh); return; }
+    loadCook()
+      .then((cook) => setSaved(cook?.recipeId === recipeId ? cook : fresh))
+      .catch(() => setSaved(fresh));
+  }, [recipeId, resume]);
+
+  if (!recipe) return <RecipeNotFound />;
+  if (!saved) return <ScreenBackground><View /></ScreenBackground>;
+  return <CookTimer recipe={recipe} initial={saved} />;
+}
+
+function RecipeNotFound() {
+  const router = useRouter();
+  return (
+    <ScreenBackground>
+      <View style={styles.container}>
+        <Text style={styles.heading}>Recipe not found</Text>
+        <Button title="Go Back" onPress={() => router.back()} />
+      </View>
+    </ScreenBackground>
+  );
+}
+
+function CookTimer({ recipe, initial }: { recipe: Recipe; initial: Cook }) {
+  const router = useRouter();
+  const [cook, setCook] = useState(initial);
+  const [now, setNow] = useState(() => Date.now());
   const [coldOneTime, setColdOneTime] = useState<number | null>(null);
   const [remindersEnabled, setRemindersEnabled] = useState(true);
-  const [currentStepIndex, setCurrentStepIndex] = useState(0);
-  const [cookState, setCookState] = useState<CookState>('ready');
-  const [remaining, setRemaining] = useState(0);
   const [unlocked, setUnlocked] = useState<PourStyle[]>([]);
+  // null until we know whether the phone will let us send notifications.
+  const [alertsOn, setAlertsOn] = useState<boolean | null>(null);
+  const [wakes, setWakes] = useState(0);
+  // The last Cold One mentioned; null means "whatever has passed by now".
+  const announced = useRef<number | null>(null);
 
-  // Global elapsed time across ALL steps for Cold One tracking
-  const globalElapsedRef = useRef(0);
-  const stepElapsedRef = useRef(0);
-  const [coldOnesNotified, setColdOnesNotified] = useState(0);
-
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const targetEndRef = useRef(0);
-  const stepStartTimeRef = useRef(0);
+  const cookState = cook.state;
+  const currentStep = recipe.steps[cook.stepIndex];
+  const hasTimer = currentStep.timeMinutes !== undefined;
+  const remaining = secondsLeft(cook, now);
 
   useEffect(() => {
     getColdOneTime().then(setColdOneTime).catch(() => {});
     getRemindersEnabled().then(setRemindersEnabled).catch(() => {});
   }, []);
 
-  const currentStep: RecipeStep | undefined = recipe?.steps[currentStepIndex];
-  const hasTimer = currentStep?.timeMinutes !== undefined;
+  // Keep the saved copy up to date, in case the app is shut down mid-cook.
+  useEffect(() => {
+    if (cookState === 'finished') clearCook().catch(() => {});
+    else if (cook !== initial || cook.stepIndex > 0) saveCook(cook).catch(() => {});
+  }, [cook, cookState, initial]);
 
-  const clearTimer = useCallback(() => {
-    if (intervalRef.current) clearInterval(intervalRef.current);
-  }, []);
+  // Ask about notifications once there is something to be notified about.
+  const timing = cookState === 'cooking';
+  useEffect(() => {
+    if (timing) enableCookAlerts().then(setAlertsOn);
+  }, [timing]);
 
-  const getCurrentColdOneNumber = useCallback(() => {
-    if (!coldOneTime) return 0;
-    const totalElapsed = globalElapsedRef.current + stepElapsedRef.current;
-    return Math.floor(totalElapsed / coldOneTime);
-  }, [coldOneTime]);
+  // Whenever the plan changes, tell the phone. A step that just finished is left
+  // alone: its alert is going off right now.
+  useEffect(() => {
+    if (cookState === 'step-done') return;
+    const coldOne = remindersEnabled ? coldOneTime : null;
+    setCookAlerts(alertsOn ? cookAlerts(cook, recipe, coldOne, Date.now()) : []);
+  }, [cook, cookState, recipe, coldOneTime, remindersEnabled, alertsOn, wakes]);
 
-  const tick = useCallback(() => {
-    const left = Math.max(0, (targetEndRef.current - Date.now()) / 1000);
-    const stepTotal = currentStep?.timeMinutes ? currentStep.timeMinutes * 60 : 0;
-    stepElapsedRef.current = stepTotal - left;
-    setRemaining(left);
-    if (left <= 0) {
-      clearTimer();
-      Vibration.vibrate([0, 500, 200, 500]);
-      globalElapsedRef.current += stepElapsedRef.current;
-      stepElapsedRef.current = 0;
-      setCookState('step-done');
-    }
-  }, [currentStep, clearTimer]);
+  // Coming back to the app: catch up quietly on what the phone already announced.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      if (alertsOn) announced.current = null;
+      dismissCookAlerts();
+      setNow(Date.now());
+      setWakes((n) => n + 1);
+    });
+    return () => subscription.remove();
+  }, [alertsOn]);
 
-  const startStep = useCallback(() => {
-    if (!currentStep?.timeMinutes) {
-      setCookState('step-done');
-      return;
-    }
-    const totalSeconds = currentStep.timeMinutes * 60;
-    setRemaining(totalSeconds);
-    stepElapsedRef.current = 0;
-    targetEndRef.current = Date.now() + totalSeconds * 1000;
-    stepStartTimeRef.current = Date.now();
-
-    setCookState('cooking');
-    intervalRef.current = setInterval(tick, 100);
-  }, [currentStep, tick]);
-
-  const pauseTimer = useCallback(() => {
-    clearTimer();
-    setCookState('paused');
-  }, [clearTimer]);
-
-  const resumeTimer = useCallback(() => {
-    targetEndRef.current = Date.now() + remaining * 1000;
-    setCookState('cooking');
-    intervalRef.current = setInterval(tick, 100);
-  }, [remaining, tick]);
+  useEffect(() => {
+    if (cook.state !== 'cooking') return;
+    const tick = () => {
+      const time = Date.now();
+      setNow(time);
+      const next = checkTimer(cook, recipe, time);
+      if (next === cook) return;
+      if (time - cook.endsAt < JUST_NOW_MS) Vibration.vibrate([0, 500, 200, 500]);
+      setCook(next);
+    };
+    tick();
+    const interval = setInterval(tick, 100);
+    return () => clearInterval(interval);
+  }, [cook, recipe]);
 
   // Cold One reminders that carry across steps
+  const passed = coldOneTime ? coldOnesPassed(cook, recipe, coldOneTime, now) : null;
   useEffect(() => {
-    if (cookState !== 'cooking' || !coldOneTime || !remindersEnabled) return;
-    const currentColdOnes = getCurrentColdOneNumber();
-    if (currentColdOnes > coldOnesNotified) {
-      setColdOnesNotified(currentColdOnes);
-      Vibration.vibrate(200);
-      Alert.alert(
-        `Cold One #${currentColdOnes + 1}!`,
-        'Time to crack open another one!'
-      );
-    }
-  }, [remaining, coldOneTime, coldOnesNotified, cookState, remindersEnabled, getCurrentColdOneNumber]);
-
-  const nextStep = useCallback(() => {
-    if (!recipe) return;
-    clearTimer();
-    if (currentStepIndex < recipe.steps.length - 1) {
-      setCurrentStepIndex((i) => i + 1);
-      setCookState('ready');
-    } else {
-      setCookState('finished');
-    }
-  }, [recipe, currentStepIndex, clearTimer]);
+    if (passed === null || !timing) return;
+    const last = announced.current ?? passed;
+    announced.current = Math.max(last, passed);
+    if (passed <= last || !remindersEnabled) return;
+    const { title, body } = coldOneMessage(passed, recipe);
+    Vibration.vibrate(200);
+    Alert.alert(title, body);
+  }, [passed, timing, remindersEnabled, recipe, wakes]);
 
   // Long cooks earn a pour style.
   useEffect(() => {
-    if (cookState !== 'finished' || !recipe || !coldOneTime) return;
+    if (cookState !== 'finished' || !coldOneTime) return;
     recordCook(toColdOnes(recipe.totalTimeMinutes, coldOneTime)).then(setUnlocked).catch(() => {});
   }, [cookState, recipe, coldOneTime]);
 
+  const quit = useCallback(() => {
+    setCookAlerts([]);
+    clearCook().catch(() => {});
+    router.back();
+  }, [router]);
+
+  const started = cook.stepIndex > 0 || cookState !== 'ready';
   const confirmQuit = useCallback(() => {
+    if (!started) { quit(); return; }
     Alert.alert(
       'Quit Cooking?',
       'Your timer progress will be lost.',
       [
         { text: 'Keep Cooking', style: 'cancel' },
-        {
-          text: 'Quit',
-          style: 'destructive',
-          onPress: () => {
-            clearTimer();
-            router.back();
-          },
-        },
+        { text: 'Quit', style: 'destructive', onPress: quit },
       ]
     );
-  }, [clearTimer, router]);
+  }, [started, quit]);
 
+  // Android's back button gets the same question as Quit.
   useEffect(() => {
-    return clearTimer;
-  }, [clearTimer]);
-
-  if (!recipe) {
-    return (
-      <ScreenBackground>
-        <View style={styles.container}>
-          <Text style={styles.heading}>Recipe not found</Text>
-          <Button title="Go Back" onPress={() => router.back()} />
-        </View>
-      </ScreenBackground>
-    );
-  }
+    if (cookState === 'finished') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      confirmQuit();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [cookState, confirmQuit]);
 
   const IconComponent = recipeIconMap[recipe.icon] || BeerIcon;
   const totalColdOnes = coldOneTime
     ? toColdOnes(recipe.totalTimeMinutes, coldOneTime)
     : null;
 
-  const displayColdOne = coldOneTime
-    ? Math.floor((globalElapsedRef.current + stepElapsedRef.current) / coldOneTime) + 1
-    : null;
+  const displayColdOne = passed === null ? null : passed + 1;
 
   if (cookState === 'finished') {
     return (
@@ -203,8 +214,11 @@ export default function CookTimerScreen() {
     );
   }
 
+  const shortStep = (currentStep.timeMinutes ?? 0) <= STAY_AWAKE_MINUTES;
+
   return (
     <ScreenBackground>
+      {timing && (shortStep || alertsOn === false) && <StayAwake />}
       <View style={styles.container}>
         {/* Quit button */}
         <View style={styles.quitWrap}>
@@ -218,19 +232,19 @@ export default function CookTimerScreen() {
         </View>
 
         <Text style={styles.progressText}>
-          Step {currentStepIndex + 1} of {recipe.steps.length}
+          Step {cook.stepIndex + 1} of {recipe.steps.length}
         </Text>
 
         <Card style={styles.stepCard}>
           <View style={styles.stepInner}>
             <IconComponent size={48} />
-            <Text style={styles.stepInstruction}>{currentStep?.instruction}</Text>
+            <Text style={styles.stepInstruction}>{currentStep.instruction}</Text>
           </View>
         </Card>
 
         {hasTimer && cookState !== 'ready' && (
           <Card variant="inset" style={styles.timerCard}>
-            <Text style={styles.timerDisplay}>{formatTimerDisplay(remaining)}</Text>
+            <Text style={styles.timerDisplay}>{formatCountdown(remaining)}</Text>
           </Card>
         )}
 
@@ -243,27 +257,35 @@ export default function CookTimerScreen() {
           </View>
         )}
 
+        {timing && alertsOn !== null && (
+          <Text style={styles.alertNote}>
+            {alertsOn
+              ? "You can lock your phone. We'll tell you when it's time."
+              : "Notifications are off, so keep the app open or you'll miss the timer."}
+          </Text>
+        )}
+
         <View style={styles.buttonContainer}>
           {cookState === 'ready' && (
             <Button
-              title={hasTimer ? `Start (${currentStep?.timeMinutes} min)` : 'Done with this step'}
+              title={hasTimer ? `Start (${currentStep.timeMinutes} min)` : 'Done with this step'}
               variant="success"
-              onPress={startStep}
+              onPress={() => setCook(startStep(cook, recipe, Date.now()))}
             />
           )}
           {cookState === 'cooking' && (
-            <Button title="Pause" variant="primary" onPress={pauseTimer} />
+            <Button title="Pause" variant="primary" onPress={() => setCook(pauseStep(cook, Date.now()))} />
           )}
           {cookState === 'paused' && (
             <>
-              <Button title="Resume" variant="success" onPress={resumeTimer} />
-              <Button title="Skip Step" variant="secondary" onPress={nextStep} />
+              <Button title="Resume" variant="success" onPress={() => setCook(resumeStep(cook, Date.now()))} />
+              <Button title="Skip Step" variant="secondary" onPress={() => setCook(nextStep(cook, recipe, Date.now()))} />
             </>
           )}
           {cookState === 'step-done' && (
             <Button
-              title={currentStepIndex < recipe.steps.length - 1 ? 'Next Step' : 'Finish!'}
-              onPress={nextStep}
+              title={cook.stepIndex < recipe.steps.length - 1 ? 'Next Step' : 'Finish!'}
+              onPress={() => setCook(nextStep(cook, recipe, Date.now()))}
             />
           )}
         </View>
@@ -330,8 +352,14 @@ const styles = StyleSheet.create({
   },
   coldOneTracker: {
     fontSize: fontSize.lg,
-    color: colors.amber,
+    color: colors.amberDeep,
     fontWeight: 'bold',
+  },
+  alertNote: {
+    fontSize: fontSize.sm,
+    color: colors.grayDark,
+    textAlign: 'center',
+    marginBottom: spacing.lg,
   },
   buttonContainer: {
     width: '100%',
@@ -368,7 +396,7 @@ const styles = StyleSheet.create({
   },
   coldOneSummary: {
     fontSize: fontSize.xl,
-    color: colors.amber,
+    color: colors.amberDeep,
     fontWeight: 'bold',
   },
 });
