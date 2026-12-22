@@ -70,6 +70,11 @@ export function recordKnocks(): Promise<PourStyle[]> {
   return update(() => ['cartoon']);
 }
 
+/** The glass was held upside down. */
+export function recordFlip(): Promise<PourStyle[]> {
+  return update(() => ['space']);
+}
+
 /** A recipe was cooked to the end. */
 export async function recordCook(coldOnes: number): Promise<PourStyle[]> {
   return coldOnes >= COLD_ONES_FOR_CHALK ? update(() => ['chalk']) : [];

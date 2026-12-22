@@ -14,7 +14,7 @@ Beer O'Clock is a cross-platform mobile app that translates cooking times into "
 
 - **"Pour One Out" Splash** — iBeer-style pour driven by a real (if tiny) fluid simulation. The beer stays level with the actual horizon, sloshes, foams and fizzes, and only leaves the glass once it is standing over the lip.
 - **Glass Styles** — Choose pint glass, frosty mug, bottle, or can (or let it randomize each time)
-- **Pour Styles** — Six ways to draw the same beer: Classic, Back Bar (unlocks after your first pour) and four secret ones to discover. Settings gives hints
+- **Pour Styles** — Seven ways to draw the same beer: Classic, Back Bar (unlocks after your first pour) and five secret ones to discover. Settings gives hints
 - **Time a Cold One** — Stopwatch or manual entry to calibrate your personal Cold One unit
 - **Recipe Library** — 10 built-in grilling recipes with cook times shown in minutes and Cold Ones
 - **Step-by-Step Cook Timer** — Guided cooking with timers for each step
@@ -107,7 +107,7 @@ src/
     simulation.ts             # Beer physics: level, slosh, waves, flow, foam, bubbles
     draw.ts                   # Skia helpers shared by every style
     render.ts                 # The Classic and Back Bar drawing
-    styles/                   # Cartoon, 8-bit, chalkboard and neon, plus the switch between styles
+    styles/                   # Cartoon, 8-bit, chalkboard, neon and space age, plus the switch between styles
     PourScene.tsx             # Ties sensor, simulation and canvas together
     gravity.ts, useGravity.ts # Accelerometer to "which way is down" (iOS and Android signs differ)
     index.web.tsx             # Loads Skia's WebAssembly before the scene on web
@@ -140,6 +140,7 @@ src/
 | 8-Bit | Pour out 8 beers |
 | Chalkboard | Finish cooking a recipe worth 5 or more of your Cold Ones |
 | Neon Sign | Pour one out between midnight and 5am |
+| Space Age | Hold the glass upside down on the pour screen |
 
 Skipped pours don't count. The numbers live at the top of `src/utils/pourStyles.ts`.
 

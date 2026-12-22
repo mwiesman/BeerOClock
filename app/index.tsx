@@ -8,7 +8,7 @@ import { PourStyle, pourStyleInfo } from '../src/data/pourStyles';
 import { ALL_CONTAINERS, ContainerType } from '../src/pour/containers';
 import { fontSize, spacing } from '../src/theme';
 import {
-  choosePourStyle, getPourProgress, getPourStyle, KNOCKS_FOR_CARTOON, recordKnocks, recordPour,
+  choosePourStyle, getPourProgress, getPourStyle, KNOCKS_FOR_CARTOON, recordFlip, recordKnocks, recordPour,
 } from '../src/utils/pourStyles';
 import { getGlassStyle } from '../src/utils/storage';
 
@@ -82,6 +82,10 @@ export default function PourScreen() {
     recordKnocks().then(announce).catch(() => {});
   }, [announce]);
 
+  const onFlip = useCallback(() => {
+    recordFlip().then(announce).catch(() => {});
+  }, [announce]);
+
   const onStatus = useCallback((next: PourStatus) => setStatus(next), []);
 
   const { title } = pourStyleInfo(setup?.style ?? 'classic');
@@ -89,7 +93,7 @@ export default function PourScreen() {
 
   return (
     <View style={styles.container}>
-      {setup && <PourScene {...setup} onStatus={onStatus} onKnock={onKnock} />}
+      {setup && <PourScene {...setup} onStatus={onStatus} onKnock={onKnock} onFlip={onFlip} />}
       <View style={styles.top} pointerEvents="none">
         <Text style={[styles.topText, lettering]}>{message(status, setup?.container ?? null)}</Text>
         {unlocked.length > 0 && (

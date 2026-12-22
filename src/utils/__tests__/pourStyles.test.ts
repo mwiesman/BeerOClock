@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { POUR_STYLES } from '../../data/pourStyles';
 import {
-  choosePourStyle, getPourProgress, getPourStyle, POURS_FOR_PIXEL, recordCook, recordKnocks, recordPour, savePourStyle,
+  choosePourStyle, getPourProgress, getPourStyle, POURS_FOR_PIXEL, recordCook, recordFlip, recordKnocks, recordPour, savePourStyle,
 } from '../pourStyles';
 
 const NOON = new Date(2026, 0, 10, 12, 0);
@@ -47,6 +47,11 @@ describe('unlocking pour styles', () => {
     expect(await recordCook(4.9)).toEqual([]);
     expect(await recordCook(5)).toEqual(['chalk']);
     expect(await recordCook(45)).toEqual([]);
+  });
+
+  it('unlocks the space age by turning the glass over, once', async () => {
+    expect(await recordFlip()).toEqual(['space']);
+    expect(await recordFlip()).toEqual([]);
   });
 
   it('keeps both unlocks when two land at once', async () => {

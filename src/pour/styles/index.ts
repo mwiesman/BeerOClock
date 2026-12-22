@@ -12,11 +12,12 @@ import { CartoonArt, createCartoon, drawCartoon } from './cartoon';
 import { ChalkArt, createChalk, drawChalk } from './chalk';
 import { createNeon, drawNeon, NeonArt } from './neon';
 import { createPixel, drawPixel, PixelArt } from './pixel';
+import { createSpace, drawSpace, SpaceArt } from './space';
 
 /** One style, set up for one vessel and screen. Exactly one of the arts is filled in. */
 export interface Scenery {
   style: PourStyle;
-  painted?: Art; cartoon?: CartoonArt; pixel?: PixelArt; chalk?: ChalkArt; neon?: NeonArt;
+  painted?: Art; cartoon?: CartoonArt; pixel?: PixelArt; chalk?: ChalkArt; neon?: NeonArt; space?: SpaceArt;
 }
 
 /** `poured` is how many beers have been poured out before this one. */
@@ -26,6 +27,7 @@ export function createScenery(style: PourStyle, shape: ContainerShape, stage: St
     case 'pixel': return { style, pixel: createPixel(shape, stage) };
     case 'chalk': return { style, chalk: createChalk(shape, stage, poured) };
     case 'neon': return { style, neon: createNeon(shape, stage) };
+    case 'space': return { style, space: createSpace(shape, stage) };
     default: return { style, painted: createArt(shape, stage, style === 'backbar') };
   }
 }
@@ -38,5 +40,6 @@ export function recordScene(sim: Sim, scenery: Scenery, stage: Stage): SkPicture
   else if (scenery.pixel) drawPixel(canvas, sim, scenery.pixel, stage);
   else if (scenery.chalk) drawChalk(canvas, sim, scenery.chalk, stage);
   else if (scenery.neon) drawNeon(canvas, sim, scenery.neon, stage);
+  else if (scenery.space) drawSpace(canvas, sim, scenery.space, stage);
   return recorder.finishRecordingAsPicture();
 }

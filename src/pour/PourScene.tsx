@@ -7,7 +7,7 @@ import { ContainerType, SHAPES } from './containers';
 import type { Vector } from './gravity';
 import type { PourStyle } from '../data/pourStyles';
 import type { Stage } from './draw';
-import { createSim, knock, PHASE_DONE, PHASE_POURING, PHASE_READY, Sim, stepSim } from './simulation';
+import { createSim, knock, PHASE_DONE, PHASE_FILLING, PHASE_POURING, PHASE_READY, Sim, stepSim } from './simulation';
 import { createScenery, recordScene, Scenery } from './styles';
 import { useGravity } from './useGravity';
 
@@ -30,12 +30,16 @@ interface PourSceneProps {
   onStatus: (status: PourStatus) => void;
   /** The glass was tapped. */
   onKnock: () => void;
+  /** The glass was held upside down (reported once). */
+  onFlip: () => void;
 }
 
-interface World { sim: Sim; scenery: Scenery; phase: number; stalled: boolean; knocks: number }
+interface World { sim: Sim; scenery: Scenery; phase: number; stalled: boolean; knocks: number; flipped: number }
 
 const UPRIGHT: Vector = { x: 0, y: 1 };
 const STALL_SECONDS = 1.1;
+const UPSIDE_DOWN = 2.3; // rad, about 130 degrees: well past what emptying a glass takes
+const FLIP_SECONDS = 0.3;
 const TAP_SLOP = 10; // px a finger may wander and still count as a tap
 
 function emptyPicture(): SkPicture {
@@ -50,7 +54,7 @@ function layoutStage(container: ContainerType, width: number, height: number): S
   return { width, height, cx: width / 2, cy: height * 0.54, scale };
 }
 
-function Scene({ container, style, poured, onStatus, onKnock, width, height }: PourSceneProps & { width: number; height: number }) {
+function Scene({ container, style, poured, onStatus, onKnock, onFlip, width, height }: PourSceneProps & { width: number; height: number }) {
   const shape = SHAPES[container];
   const stage = useMemo(() => layoutStage(container, width, height), [container, width, height]);
   const seed = useMemo(() => 1 + Math.floor(Math.random() * 1e6), []);
@@ -80,7 +84,7 @@ function Scene({ container, style, poured, onStatus, onKnock, width, height }: P
       world.value = {
         sim: createSim(shape, halfW, halfH, seed),
         scenery: createScenery(style, shape, stage, poured),
-        phase: 0, stalled: false, knocks: 0,
+        phase: 0, stalled: false, knocks: 0, flipped: 0,
       };
     }
     const w = world.value;
@@ -93,6 +97,12 @@ function Scene({ container, style, poured, onStatus, onKnock, width, height }: P
     if (hasSensor) stepSim(w.sim, dt, gravity.value.x, gravity.value.y, 0);
     else stepSim(w.sim, dt, 0, 1, drag.value);
     picture.value = recordScene(w.sim, w.scenery, stage);
+
+    if (w.flipped < FLIP_SECONDS) {
+      const over = w.sim.phase !== PHASE_FILLING && Math.abs(w.sim.theta) > UPSIDE_DOWN;
+      w.flipped = over ? w.flipped + dt : 0;
+      if (w.flipped >= FLIP_SECONDS) runOnJS(onFlip)();
+    }
 
     const stalled = w.sim.stalled > STALL_SECONDS;
     if (w.sim.phase !== w.phase || stalled !== w.stalled) {
