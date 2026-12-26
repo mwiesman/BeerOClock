@@ -60,6 +60,22 @@ it('schedules alerts, keeps the screen on, and rings when the step is done', asy
   expect((setCookAlerts as jest.Mock).mock.calls.length).toBe(scheduled);
 });
 
+it('says nothing about Cold Ones just because you took a while to press Start or Resume', async () => {
+  render(<CookTimerScreen />);
+  await settle();
+  await press('Done with this step');
+  await press('Next Step');
+  await settle(20_000);
+  await press('Start (4 min)');
+  await settle(1000);
+  await press('Pause');
+  await settle(20 * 60_000);
+  await press('Resume');
+  await settle(1000);
+  expect(Alert.alert).not.toHaveBeenCalled();
+  screen.getByText(/^03:58/);
+});
+
 it('mentions each Cold One once', async () => {
   await startFirstTimer();
   await settle(3 * 60_000 + 500);

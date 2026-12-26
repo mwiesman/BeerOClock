@@ -1,11 +1,11 @@
 import { Stack, useRouter } from 'expo-router';
-import { Pressable, View, StyleSheet } from 'react-native';
+import { Platform, Pressable, View, StyleSheet } from 'react-native';
 import { colors } from '../src/theme';
 
 export default function RootLayout() {
   const router = useRouter();
 
-  return (
+  const stack = (
     <Stack
       screenOptions={{
         headerStyle: { backgroundColor: colors.brown },
@@ -58,7 +58,29 @@ export default function RootLayout() {
       />
     </Stack>
   );
+
+  // On a computer, keep the app phone-shaped instead of stretching it.
+  if (Platform.OS !== 'web') return stack;
+  return (
+    <View style={webStyles.page}>
+      <View style={webStyles.phone}>{stack}</View>
+    </View>
+  );
 }
+
+const webStyles = StyleSheet.create({
+  page: {
+    flex: 1,
+    alignItems: 'center',
+    backgroundColor: colors.brown,
+  },
+  phone: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 460,
+    overflow: 'hidden',
+  },
+});
 
 const headerStyles = StyleSheet.create({
   gearIcon: {
@@ -66,6 +88,8 @@ const headerStyles = StyleSheet.create({
     height: 22,
     alignItems: 'center',
     justifyContent: 'center',
+    // Phones add this space themselves; browsers don't.
+    marginRight: Platform.OS === 'web' ? 16 : 0,
   },
   gearCenter: {
     width: 12,

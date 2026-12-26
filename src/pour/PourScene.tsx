@@ -113,9 +113,13 @@ function Scene({ container, style, poured, onStatus, onKnock, onFlip, width, hei
   });
 
   const dragFrom = useRef(0);
+  const touch = useRef({ x: 0, y: 0 });
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
-    onPanResponderGrant: () => { dragFrom.current = drag.value; },
+    onPanResponderGrant: ({ nativeEvent }) => {
+      dragFrom.current = drag.value;
+      touch.current = { x: nativeEvent.locationX, y: nativeEvent.locationY };
+    },
     onPanResponderMove: (_, g) => {
       if (hasSensor) return;
       drag.value = Math.max(-2.4, Math.min(2.4, dragFrom.current + g.dx / 85));
@@ -123,8 +127,8 @@ function Scene({ container, style, poured, onStatus, onKnock, onFlip, width, hei
     onPanResponderRelease: (_, g) => {
       if (Math.abs(g.dx) > TAP_SLOP || Math.abs(g.dy) > TAP_SLOP) return;
       const reach = 24;
-      const onGlass = Math.abs(g.x0 - stage.cx) < shape.halfWidth * stage.scale + reach
-        && Math.abs(g.y0 - stage.cy) < (shape.height / 2) * stage.scale + reach;
+      const onGlass = Math.abs(touch.current.x - stage.cx) < shape.halfWidth * stage.scale + reach
+        && Math.abs(touch.current.y - stage.cy) < (shape.height / 2) * stage.scale + reach;
       if (!onGlass) return;
       knocks.value += 1;
       onKnock();

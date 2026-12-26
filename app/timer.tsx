@@ -4,12 +4,12 @@ import {
   Text,
   StyleSheet,
   TextInput,
-  Alert,
   Keyboard,
   TouchableWithoutFeedback,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors, spacing, fontSize, shadows } from '../src/theme';
+import { showAlert } from '../src/utils/alert';
 import { saveColdOneTime, formatTimerDisplay } from '../src/utils/storage';
 import ScreenBackground from '../src/components/ScreenBackground';
 import Button from '../src/components/Button';
@@ -57,11 +57,11 @@ export default function TimerScreen() {
   const saveTime = useCallback(
     async (seconds: number) => {
       if (seconds < 1) {
-        Alert.alert('Too Fast!', "That's impossibly fast. Try again!");
+        showAlert('Too Fast!', "That's impossibly fast. Try again!");
         return;
       }
       await saveColdOneTime(seconds);
-      Alert.alert(
+      showAlert(
         'Cold One Saved!',
         `Your Cold One is ${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`,
         [{ text: 'Nice!', onPress: () => router.back() }]

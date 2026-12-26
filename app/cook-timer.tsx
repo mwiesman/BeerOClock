@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, Alert, AppState, BackHandler, ScrollView, useWindowDimensions, Vibration,
+  View, Text, StyleSheet, AppState, BackHandler, ScrollView, useWindowDimensions, Vibration,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing, fontSize, shadows } from '../src/theme';
+import { showAlert } from '../src/utils/alert';
 import {
   getColdOneTime,
   formatColdOnes,
@@ -75,6 +76,13 @@ function CookTimer({ recipe, initial }: { recipe: Recipe; initial: Cook }) {
   // The last Cold One mentioned; null means "whatever has passed by now".
   const announced = useRef<number | null>(null);
 
+  // The cook and the clock move together, so a step never starts in the past.
+  const change = (next: (time: number) => Cook) => {
+    const time = Date.now();
+    setNow(time);
+    setCook(next(time));
+  };
+
   const cookState = cook.state;
   const currentStep = recipe.steps[cook.stepIndex];
   const hasTimer = currentStep.timeMinutes !== undefined;
@@ -82,7 +90,7 @@ function CookTimer({ recipe, initial }: { recipe: Recipe; initial: Cook }) {
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // Everything fits without scrolling, down to the smallest phones.
-  const dialSize = Math.round(Math.max(150, Math.min(290, width - 90, (height - 420) * 0.62)));
+  const dialSize = Math.round(Math.max(150, Math.min(290, Math.min(width, 460) - 90, (height - 420) * 0.62)));
 
   useEffect(() => {
     getColdOneTime().then(setColdOneTime).catch(() => {});
@@ -145,7 +153,7 @@ function CookTimer({ recipe, initial }: { recipe: Recipe; initial: Cook }) {
     if (passed <= last || !remindersEnabled) return;
     const { title, body } = coldOneMessage(passed, recipe);
     Vibration.vibrate(200);
-    Alert.alert(title, body);
+    showAlert(title, body);
   }, [passed, timing, remindersEnabled, recipe, wakes]);
 
   // Long cooks earn a pour style.
@@ -163,7 +171,7 @@ function CookTimer({ recipe, initial }: { recipe: Recipe; initial: Cook }) {
   const started = cook.stepIndex > 0 || cookState !== 'ready';
   const confirmQuit = useCallback(() => {
     if (!started) { quit(); return; }
-    Alert.alert(
+    showAlert(
       'Quit Cooking?',
       'Your timer progress will be lost.',
       [
@@ -272,22 +280,22 @@ function CookTimer({ recipe, initial }: { recipe: Recipe; initial: Cook }) {
             <Button
               title={hasTimer ? `Start (${currentStep.timeMinutes} min)` : 'Done with this step'}
               variant="success"
-              onPress={() => setCook(startStep(cook, recipe, Date.now()))}
+              onPress={() => change((time) => startStep(cook, recipe, time))}
             />
           )}
           {cookState === 'cooking' && (
-            <Button title="Pause" variant="primary" onPress={() => setCook(pauseStep(cook, Date.now()))} />
+            <Button title="Pause" variant="primary" onPress={() => change((time) => pauseStep(cook, time))} />
           )}
           {cookState === 'paused' && (
             <>
-              <Button title="Resume" variant="success" onPress={() => setCook(resumeStep(cook, Date.now()))} />
-              <Button title="Skip Step" variant="secondary" onPress={() => setCook(nextStep(cook, recipe, Date.now()))} />
+              <Button title="Resume" variant="success" onPress={() => change((time) => resumeStep(cook, time))} />
+              <Button title="Skip Step" variant="secondary" onPress={() => change((time) => nextStep(cook, recipe, time))} />
             </>
           )}
           {cookState === 'step-done' && (
             <Button
               title={cook.stepIndex < recipe.steps.length - 1 ? 'Next Step' : 'Finish!'}
-              onPress={() => setCook(nextStep(cook, recipe, Date.now()))}
+              onPress={() => change((time) => nextStep(cook, recipe, time))}
             />
           )}
         </View>

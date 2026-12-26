@@ -73,6 +73,8 @@ pnpm test:watch
 pnpm exec tsc --noEmit
 ```
 
+To let people try it from a link, `scripts/share-page.py` packs the web version into a self-contained folder. Browsers get no notifications, and drag to pour where tilt isn't available.
+
 Scan the QR code with Expo Go (Android) or the Camera app (iOS).
 
 ### Troubleshooting

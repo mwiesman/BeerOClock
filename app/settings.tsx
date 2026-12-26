@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, Switch, Pressable, Alert, Linking, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Switch, Pressable, Linking, ScrollView } from 'react-native';
 import { PRIVACY_POLICY_URL } from '../src/data/links';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { colors, spacing, fontSize, shadows } from '../src/theme';
+import { showAlert } from '../src/utils/alert';
 import {
   getColdOneTime,
   formatTime,
@@ -89,7 +90,7 @@ export default function SettingsScreen() {
 
   const handleTip = async (productId: TipProductId) => {
     const result = await purchaseTip(productId);
-    Alert.alert(result.success ? 'Cheers!' : 'Oops', result.message);
+    showAlert(result.success ? 'Cheers!' : 'Oops', result.message);
   };
 
   return (

@@ -20,7 +20,15 @@ export function useGravity(gravity: SharedValue<Vector>): boolean {
       gravity.value = gravityFromAccelerometer(a.x / 9.81, a.y / 9.81, os);
     };
     window.addEventListener('devicemotion', onMotion);
-    return () => window.removeEventListener('devicemotion', onMotion);
+
+    // iPhones only share motion if asked, and only straight from a tap.
+    const motion = window.DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> } | undefined;
+    const ask = () => { motion?.requestPermission?.().catch(() => {}); };
+    window.addEventListener('click', ask, { once: true });
+    return () => {
+      window.removeEventListener('devicemotion', onMotion);
+      window.removeEventListener('click', ask);
+    };
   }, [gravity]);
 
   return available;
