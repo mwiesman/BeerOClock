@@ -3,18 +3,17 @@ import {
   View,
   Text,
   StyleSheet,
-  TextInput,
-  Keyboard,
-  TouchableWithoutFeedback,
+  ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors, spacing, fontSize, shadows } from '../src/theme';
 import { showAlert } from '../src/utils/alert';
-import { saveColdOneTime, formatTimerDisplay } from '../src/utils/storage';
+import { saveColdOneTime, getColdOneTime, formatTime, formatTimerDisplay } from '../src/utils/storage';
 import ScreenBackground from '../src/components/ScreenBackground';
 import Button from '../src/components/Button';
 import Card from '../src/components/Card';
 import StayAwake from '../src/components/StayAwake';
+import TimeEntry from '../src/components/TimeEntry';
 import { BeerIcon } from '../src/components/icons/RecipeIcons';
 
 type TimerState = 'idle' | 'running' | 'stopped';
@@ -24,10 +23,13 @@ export default function TimerScreen() {
   const [timerState, setTimerState] = useState<TimerState>('idle');
   const [elapsed, setElapsed] = useState(0);
   const [showManual, setShowManual] = useState(false);
-  const [manualMinutes, setManualMinutes] = useState('');
-  const [manualSeconds, setManualSeconds] = useState('');
+  const [current, setCurrent] = useState<number | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startTimeRef = useRef(0);
+
+  useEffect(() => {
+    getColdOneTime().then(setCurrent).catch(() => {});
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -63,72 +65,28 @@ export default function TimerScreen() {
       await saveColdOneTime(seconds);
       showAlert(
         'Cold One Saved!',
-        `Your Cold One is ${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`,
+        `Your Cold One is ${formatTime(seconds)}`,
         [{ text: 'Nice!', onPress: () => router.back() }]
       );
     },
     [router]
   );
 
-  const saveManualTime = useCallback(() => {
-    const mins = parseInt(manualMinutes, 10) || 0;
-    const secs = Math.min(parseInt(manualSeconds, 10) || 0, 59);
-    const total = mins * 60 + secs;
-    saveTime(total);
-  }, [manualMinutes, manualSeconds, saveTime]);
-
   if (showManual) {
     return (
       <ScreenBackground>
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-          <View style={styles.container}>
-            <BeerIcon size={64} />
-            <Text style={styles.heading}>Enter Your Cold One Time</Text>
-            <Text style={styles.hint}>How long does it take you to drink a beer?</Text>
-
-            <View style={styles.manualInputRow}>
-              <View style={styles.inputGroup}>
-                <Card variant="inset" style={styles.inputCard}>
-                  <TextInput
-                    style={styles.timeInput}
-                    keyboardType="number-pad"
-                    placeholder="0"
-                    placeholderTextColor={colors.gray}
-                    value={manualMinutes}
-                    onChangeText={setManualMinutes}
-                    maxLength={2}
-                  />
-                </Card>
-                <Text style={styles.inputLabel}>min</Text>
-              </View>
-              <Text style={styles.colon}>:</Text>
-              <View style={styles.inputGroup}>
-                <Card variant="inset" style={styles.inputCard}>
-                  <TextInput
-                    style={styles.timeInput}
-                    keyboardType="number-pad"
-                    placeholder="00"
-                    placeholderTextColor={colors.gray}
-                    value={manualSeconds}
-                    onChangeText={setManualSeconds}
-                    maxLength={2}
-                  />
-                </Card>
-                <Text style={styles.inputLabel}>sec</Text>
-              </View>
-            </View>
-
-            <View style={styles.buttonContainer}>
-              <Button title="Save Cold One Time" onPress={saveManualTime} />
-            </View>
-            <Button
-              title="Use stopwatch instead"
-              variant="secondary"
-              onPress={() => setShowManual(false)}
-              style={styles.linkBtn}
-            />
-          </View>
-        </TouchableWithoutFeedback>
+        {/* Starts at the top so the keyboard never covers Save; a tap outside the boxes puts it away. */}
+        <ScrollView contentContainerStyle={styles.manual} keyboardShouldPersistTaps="handled">
+          <Text style={styles.heading}>Enter Your Cold One Time</Text>
+          <Text style={styles.manualHint}>How long does it take you to drink a beer?</Text>
+          <TimeEntry initial={current} onSave={saveTime} />
+          <Button
+            title="Use stopwatch instead"
+            variant="secondary"
+            onPress={() => setShowManual(false)}
+            style={styles.linkBtn}
+          />
+        </ScrollView>
       </ScreenBackground>
     );
   }
@@ -223,36 +181,15 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     ...shadows.sm,
   },
-  manualInputRow: {
-    flexDirection: 'row',
+  manual: {
     alignItems: 'center',
-    marginBottom: spacing.xl,
-    gap: spacing.md,
+    padding: spacing.lg,
+    paddingTop: spacing.sm,
   },
-  inputGroup: {
-    alignItems: 'center',
-  },
-  inputCard: {
-    padding: 0,
-  },
-  timeInput: {
-    fontSize: fontSize.xxl,
-    fontWeight: 'bold',
-    color: colors.brown,
-    textAlign: 'center',
-    width: 100,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-  },
-  inputLabel: {
-    fontSize: fontSize.sm,
+  manualHint: {
+    fontSize: fontSize.md,
     color: colors.grayDark,
-    marginTop: spacing.xs,
-  },
-  colon: {
-    fontSize: fontSize.xxl,
-    fontWeight: 'bold',
-    color: colors.brown,
-    marginBottom: spacing.lg,
+    textAlign: 'center',
+    marginBottom: spacing.md,
   },
 });

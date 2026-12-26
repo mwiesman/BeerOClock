@@ -244,7 +244,7 @@ export default function SettingsScreen() {
           <View style={styles.dedicationInner}>
             <BeerIcon size={32} />
             <Text style={styles.dedicationText}>
-              For Jim O.
+              For Jim O. and my father.
             </Text>
           </View>
         </Card>

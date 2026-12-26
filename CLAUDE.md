@@ -90,4 +90,4 @@ app/                               ← all screens (Expo Router)
 - **Run**: `pnpm start` (uses tunnel mode)
 - **Type check**: `pnpm exec tsc --noEmit`
 - **Design review**: `/design-review` command checks code against this design system
-- **Dedicated to**: Jim O'Connor
+- **Dedicated to**: Jim O'Connor and the author's father
