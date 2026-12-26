@@ -46,3 +46,7 @@ google-services.json
 
 # Python (icon scripts)
 __pycache__/
+
+# Playwright
+test-results/
+playwright-report/

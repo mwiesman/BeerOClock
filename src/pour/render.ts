@@ -22,6 +22,7 @@ interface Art {
   back: SkPicture;
   front: SkPicture;
   cap: SkPicture;
+  tab: SkPicture;
   cavity: SkPath;
   lacing: SkPath;
   baseGlow: SkPath;
@@ -319,6 +320,16 @@ function drawCap(canvas: SkCanvas): void {
   canvas.drawLine(-9, -9.5, 0, -9.5, stroke('rgba(255,255,255,0.6)', 1.6));
 }
 
+/** The ring pull, left standing once the can is open. */
+function drawTab(canvas: SkCanvas): void {
+  const ring = Skia.Path.Make();
+  ring.moveTo(-9, -4);
+  ring.quadTo(-4, -8, 13, -13);
+  canvas.drawPath(ring, stroke('#5E5953', 5.2));
+  canvas.drawPath(ring, stroke('#D9D5CE', 3.4));
+  canvas.drawPath(ring, stroke('rgba(255,255,255,0.7)', 1));
+}
+
 function drawCan(canvas: SkCanvas, shape: ContainerShape): void {
   const metal = ['#6F6A64', '#EDEAE4', '#B9B4AC', '#F4F2EE', '#8A857D', '#4F4A45'];
   const stops = [0, 0.16, 0.34, 0.5, 0.82, 1];
@@ -392,6 +403,7 @@ export function createArt(shape: ContainerShape, stage: Stage, backBar: boolean)
       ? (canvas) => drawTumblerFront(canvas, shape)
       : shape.type === 'bottle' ? (canvas) => drawBottleFront(canvas, shape) : (canvas) => drawCan(canvas, shape)),
     cap: record(60, 60, drawCap),
+    tab: record(60, 60, drawTab),
     paints: {
       film: stroke('rgba(236,150,24,0.9)', 7),
       beer,
@@ -700,6 +712,9 @@ export function drawFrame(canvas: SkCanvas, sim: Sim, art: Art, stage: Stage): v
   canvas.save();
   canvas.translate(stage.cx, stage.cy);
   canvas.scale(stage.scale, stage.scale);
+  // You can't see beer through metal, so it has to come out from behind the rim.
+  const solid = shape.type === 'can';
+  if (solid) drawStream(canvas, sim, art);
 
   canvas.save();
   canvas.rotate((sim.alpha * 180) / Math.PI, 0, 0);
@@ -713,6 +728,7 @@ export function drawFrame(canvas: SkCanvas, sim: Sim, art: Art, stage: Stage): v
     }
     drawTap(canvas, sim, art);
   }
+  if (solid && sim.phase !== PHASE_FILLING) canvas.drawPicture(art.tab);
   canvas.drawPicture(art.front);
   if (shape.sealed && sim.phase !== PHASE_FILLING && sim.time < 1.4) {
     // Psst.
@@ -725,7 +741,7 @@ export function drawFrame(canvas: SkCanvas, sim: Sim, art: Art, stage: Stage): v
   if (shape.type === 'bottle' && sim.phase === PHASE_FILLING) canvas.drawPicture(art.cap);
   canvas.restore();
 
-  drawStream(canvas, sim, art);
+  if (!solid) drawStream(canvas, sim, art);
   if (sim.cap) {
     canvas.save();
     canvas.translate(sim.cap.x, sim.cap.y);

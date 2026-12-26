@@ -160,18 +160,8 @@ function drawVessel(canvas: SkCanvas, sim: Sim, art: PixelArt, px: number): void
   }
 }
 
-function drawLowRes(canvas: SkCanvas, sim: Sim, art: PixelArt, stage: Stage): void {
-  const { scratch, zoom } = art;
-  const scale = stage.scale * zoom;
-  const px = 1 / scale; // one fat pixel, in vessel units
-  if (art.bar) canvas.drawImage(art.bar, 0, 0);
-  canvas.save();
-  canvas.translate(stage.cx * zoom, stage.cy * zoom);
-  canvas.scale(scale, scale);
-  enterVessel(canvas, sim);
-  drawVessel(canvas, sim, art, px);
-  canvas.restore();
-
+function drawPour(canvas: SkCanvas, sim: Sim, art: PixelArt, px: number): void {
+  const { scratch } = art;
   const runs = ribbons(sim, 3.4 * px);
   for (let i = 0; i < runs.length; i++) {
     ink(canvas, scratch, runs[i].body, true, pen(art, NIGHT, 2 * px));
@@ -183,6 +173,24 @@ function drawLowRes(canvas: SkCanvas, sim: Sim, art: PixelArt, stage: Stage): vo
     const size = px * (d.r > 2.6 ? 2.6 : 1.6);
     canvas.drawRect(Skia.XYWHRect(d.x - size / 2, d.y - size / 2, size, size), flat(art, LIGHT));
   }
+}
+
+function drawLowRes(canvas: SkCanvas, sim: Sim, art: PixelArt, stage: Stage): void {
+  const { zoom } = art;
+  const scale = stage.scale * zoom;
+  const px = 1 / scale; // one fat pixel, in vessel units
+  if (art.bar) canvas.drawImage(art.bar, 0, 0);
+  canvas.save();
+  canvas.translate(stage.cx * zoom, stage.cy * zoom);
+  canvas.scale(scale, scale);
+  // Metal hides the beer, so a can's stream comes out from behind the rim.
+  const solid = sim.shape.type === 'can';
+  if (solid) drawPour(canvas, sim, art, px);
+  enterVessel(canvas, sim);
+  drawVessel(canvas, sim, art, px);
+  canvas.restore();
+
+  if (!solid) drawPour(canvas, sim, art, px);
   if (enterCap(canvas, sim)) {
     canvas.drawRect(Skia.XYWHRect(-19, -9, 38, 17), flat(art, RED));
     canvas.restore();

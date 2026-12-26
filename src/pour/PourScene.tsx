@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
 import { Canvas, Picture, Skia } from '@shopify/react-native-skia';
 import type { SkPicture } from '@shopify/react-native-skia';
@@ -75,6 +75,13 @@ function Scene({ container, style, poured, onStatus, onKnock, onFlip, width, hei
     status.current = { phase: name, stalled, dragToTip: !hasSensor };
     onStatus(status.current);
   };
+
+  // A browser may only start sharing motion partway through, once it is allowed to.
+  useEffect(() => {
+    if (status.current.dragToTip === !hasSensor) return;
+    status.current = { ...status.current, dragToTip: !hasSensor };
+    onStatus(status.current);
+  }, [hasSensor, onStatus]);
 
   useFrameCallback((frame) => {
     'worklet';

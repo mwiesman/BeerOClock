@@ -9,12 +9,18 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "build:web": "expo export -p web --output-dir dist/web",
+    "test:e2e": "pnpm build:web && playwright test"
   },
   "jest": {
     "preset": "jest-expo",
     "setupFiles": [
       "./jest.setup.js"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/e2e/"
     ]
   },
   "dependencies": {
@@ -42,6 +48,7 @@
   },
   "devDependencies": {
     "@expo/ngrok": "^4.1.0",
+    "@playwright/test": "1.63.0",
     "@testing-library/react-native": "^13.3.3",
     "@types/jest": "^29.5.14",
     "@types/react": "~19.1.17",

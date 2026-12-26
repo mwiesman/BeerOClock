@@ -66,8 +66,10 @@ pnpm run android
 pnpm run web
 
 # Run tests
-pnpm test
+pnpm test              # logic and components, in seconds
 pnpm test:watch
+pnpm test:e2e          # the whole app in a real browser, about 90 seconds
+                       # (first time: pnpm exec playwright install chromium)
 
 # Type check
 pnpm exec tsc --noEmit
@@ -187,6 +189,7 @@ A clock full of beer, on stitched leather. `assets/source/icon.py` draws all of 
 - [x] Cook timer notifications, resume after the app is shut down, no accidental exits
 - [x] Real app icon, splash and notification artwork
 - [ ] Test notifications on device (locked phone, long step, app swiped away)
+- [ ] Put the web version on GitHub Pages for family to try, with tilt (mid to late January)
 - [ ] Install `react-native-iap` and replace purchase stub (requires EAS build). The tip jar stays hidden until `isIAPAvailable()` returns true
 - [ ] Create tip products in Google Play Console (`tip_cold_one`, `tip_six_pack`, `tip_case`)
 - [ ] Replace placeholder contact email in privacy policy
@@ -214,10 +217,12 @@ A clock full of beer, on stitched leather. `assets/source/icon.py` draws all of 
 - [ ] Smart grill / thermometer integration
 - [ ] User accounts & cloud sync
 
-### Tests (Ongoing)
-- [ ] Component tests with React Native Testing Library
+### Tests
+- [x] Component tests with React Native Testing Library
 - [x] Cook timer logic tests
-- [ ] Navigation integration tests
+- [x] Whole-app browser tests: pouring, unlocking, timing, cooking, settings (`e2e/`)
+- [ ] Run them on GitHub for every push
+- [ ] Notifications, real tilt and frame rate can only be checked on a phone
 
 ## Development Notes
 

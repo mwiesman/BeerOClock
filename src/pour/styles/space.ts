@@ -371,6 +371,9 @@ export function drawSpace(canvas: SkCanvas, sim: Sim, art: SpaceArt, stage: Stag
   canvas.scale(stage.scale, stage.scale);
   drawOrbit(canvas, sim, art, false);
 
+  // Metal hides the beer, so a can's stream comes out from behind the rim.
+  const solid = sim.shape.type === 'can';
+  if (solid) drawPour(canvas, sim, art);
   enterVessel(canvas, sim);
   canvas.drawPicture(art.body);
   if (sim.shape.type !== 'can') drawBeer(canvas, sim, art);
@@ -378,7 +381,7 @@ export function drawSpace(canvas: SkCanvas, sim: Sim, art: SpaceArt, stage: Stag
   if (sim.shape.type !== 'can') canvas.drawPath(art.open, pen(art, sim.shape.type === 'bottle' ? 'rgba(213,240,240,0.75)' : '#F4FFFC', 3.4));
   canvas.restore();
 
-  drawPour(canvas, sim, art);
+  if (!solid) drawPour(canvas, sim, art);
   if (enterCap(canvas, sim)) {
     canvas.drawPicture(art.saucer);
     canvas.restore();

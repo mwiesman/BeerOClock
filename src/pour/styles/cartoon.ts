@@ -233,6 +233,8 @@ export function drawCartoon(canvas: SkCanvas, sim: Sim, art: CartoonArt, stage: 
   canvas.translate(stage.cx, stage.cy);
   canvas.scale(stage.scale, stage.scale);
 
+  // Metal hides the beer, so a can's stream comes out from behind the rim.
+  if (type === 'can') drawPour(canvas, sim, art);
   enterVessel(canvas, sim);
   if (type === 'mug') {
     canvas.drawPath(art.handle, pen(art, INK, 32));
@@ -243,7 +245,7 @@ export function drawCartoon(canvas: SkCanvas, sim: Sim, art: CartoonArt, stage: 
   canvas.restore();
 
   // The pour goes under the outline, so the rim stays crisp.
-  drawPour(canvas, sim, art);
+  if (type !== 'can') drawPour(canvas, sim, art);
 
   enterVessel(canvas, sim);
   drawFront(canvas, sim, art);

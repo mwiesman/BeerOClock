@@ -89,5 +89,6 @@ app/                               ← all screens (Expo Router)
 ## Development
 - **Run**: `pnpm start` (uses tunnel mode)
 - **Type check**: `pnpm exec tsc --noEmit`
+- **Test**: `pnpm test` (fast) and `pnpm test:e2e` (whole app in a browser). In `e2e/`, tap and type like a person; filling inputs by script has hidden real bugs.
 - **Design review**: `/design-review` command checks code against this design system
 - **Dedicated to**: Jim O'Connor and the author's father
